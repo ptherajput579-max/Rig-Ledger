@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Rig Ledger</title>
+<meta name="theme-color" content="#21201C" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #F4EFE6;
+    font-family: 'IBM Plex Sans', sans-serif;
+    color: #21201C;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .masthead { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+  .title { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { font-size: 13px; color: #8C8577; margin-top: 2px; }
+  .stamp {
+    border: 1.5px solid #C1622D; color: #C1622D; transform: rotate(-4deg);
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em;
+    padding: 3px 9px; border-radius: 3px; opacity: 0.85; white-space: nowrap;
+  }
+  .core-rule { display: flex; height: 6px; width: 100%; border-radius: 2px; overflow: hidden; margin-bottom: 4px; }
+  .core-rule div { flex: 1; }
+  .tabs { display: flex; gap: 8px; margin: 22px 0 20px; align-items: center; flex-wrap: wrap; }
+  .tab-btn {
+    font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0.02em;
+    padding: 10px 18px; border-radius: 8px; border: 1px solid #D8CEBB; background: transparent;
+    color: #21201C; cursor: pointer; transition: all .15s ease;
+  }
+  .tab-btn.active { background: #21201C; color: #F4EFE6; border-color: #21201C; }
+  .save-status { margin-left: auto; font-size: 12px; color: #8C8577; font-family: 'IBM Plex Mono', monospace; }
+  .card { background: #FFFEFB; border: 1px solid #D8CEBB; border-radius: 12px; padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(33,32,28,0.06); }
+  .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .span2 { grid-column: span 2; }
+  label { font-size: 11.5px; color: #8C8577; margin-bottom: 4px; display: block; text-transform: uppercase; letter-spacing: 0.05em; }
+  input, select {
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13.5px; padding: 9px 11px; border-radius: 7px;
+    border: 1px solid #D8CEBB; background: #FFFEFB; color: #21201C; outline: none; width: 100%;
+  }
+  input:focus, select:focus { border-color: #C1622D; }
+  .btn {
+    margin-top: 14px; display: inline-flex; align-items: center; gap: 7px; border: none; border-radius: 8px;
+    padding: 10px 16px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13.5px;
+    cursor: pointer; color: #FFFEFB;
+  }
+  .btn-rust { background: #C1622D; }
+  .btn-steel { background: #3E5C68; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead tr { background: #21201C; color: #F4EFE6; }
+  th { text-align: left; padding: 10px 12px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  th.num { text-align: right; }
+  td { padding: 9px 12px; border-top: 1px solid #EDE6D6; }
+  td.num { text-align: right; font-family: 'IBM Plex Mono', monospace; }
+  tbody tr:nth-child(even) { background: #FBF8F2; }
+  .tbl-wrap { border: 1px solid #D8CEBB; border-radius: 12px; overflow: hidden; overflow-x: auto; }
+  .empty { padding: 36px 20px; text-align: center; color: #8C8577; font-size: 14px; border: 1px dashed #D8CEBB; border-radius: 10px; }
+  .del-btn { border: none; background: none; cursor: pointer; color: #B04A2A; font-size: 15px; padding: 4px; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .stat-card { background: #FFFEFB; border: 1px solid #D8CEBB; border-radius: 10px; padding: 16px 18px; flex: 1; min-width: 150px; box-shadow: 0 1px 3px rgba(33,32,28,0.06); }
+  .stat-label { font-size: 12px; color: #8C8577; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .stat-value { font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 600; }
+  .stat-sub { font-size: 12px; color: #8C8577; margin-top: 4px; }
+  .cat-dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; margin-right: 6px; }
+  .status-badge { font-size: 11.5px; font-weight: 600; border-radius: 20px; padding: 2px 9px; border: 1px solid; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+  .bar-label { width: 190px; font-size: 12.5px; flex-shrink: 0; }
+  .bar-track { flex: 1; background: #EDE6D6; border-radius: 4px; height: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-value { font-family: 'IBM Plex Mono', monospace; font-size: 12px; width: 90px; text-align: right; flex-shrink: 0; }
+  .section-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; margin-bottom: 14px; padding-left: 10px; border-left: 3px solid #C1622D; }
+  @media (max-width: 480px) {
+    .bar-label { width: 110px; font-size: 11px; }
+  }
+  .export-btn {
+    display: inline-flex; align-items: center; gap: 7px; border: 1px solid #21201C; border-radius: 8px;
+    padding: 9px 14px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13px;
+    cursor: pointer; color: #21201C; background: transparent; margin-bottom: 16px;
+  }
+  .export-btn:hover { background: #21201C; color: #F4EFE6; }
+  .print-only { display: none; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .tabs, .export-btn, #exportExcelBtn, .del-btn, .card:has(.grid-form), #lockBtn { display: none !important; }
+    .print-only { display: block; }
+    .stamp { display: none; }
+    .card, .stat-card, .tbl-wrap { border: 1px solid #999; box-shadow: none; }
+    table { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="lockScreen"></div>
+<div id="appContent" style="display:none">
+<div class="wrap">
+  <div class="masthead">
+    <div>
+      <div class="title">Rig Ledger</div>
+      <div class="subtitle">HDD business — expenses, receivables &amp; cash position</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button id="lockBtn" title="Lock app" style="border:1px solid #D8CEBB;background:#FFFEFB;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px;">🔒</button>
+      <div class="stamp" id="stamp">LOG NO. 0000</div>
+    </div>
+  </div>
+  <div class="core-rule">
+    <div style="background:#C1622D"></div><div style="background:#3E5C68"></div><div style="background:#8A6E4B"></div>
+    <div style="background:#D8CEBB"></div><div style="background:#6B7F6E"></div><div style="background:#9A4B34"></div><div style="background:#B08968"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="summary">Summary</button>
+    <button class="tab-btn" data-tab="expenses">Expenses</button>
+    <button class="tab-btn" data-tab="receivables">Receivables</button>
+    <button class="tab-btn" data-tab="employees">Employees</button>
+    <button class="tab-btn" data-tab="lending">Lending</button>
+    <button class="tab-btn" data-tab="machinery">Machinery</button>
+    <button class="tab-btn" data-tab="consumables">Consumables</button>
+    <button class="tab-btn" data-tab="staffsub">Staff Claims<span id="pendingBadge" style="display:none;background:#C1622D;color:#fff;border-radius:10px;font-size:10px;padding:1px 6px;margin-left:5px;"></span></button>
+    <div class="save-status" id="saveStatus">saved</div>
+  </div>
+  <button class="export-btn" id="exportBtn">⬇ Export PDF</button>
+  <button class="export-btn" id="exportExcelBtn">⬇ Export Excel</button>
+  <div class="print-only" id="printTitle" style="margin-bottom:14px;">
+    <div style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;">Rig Ledger — Report</div>
+    <div style="font-size:12px;color:#555;" id="printDate"></div>
+  </div>
+
+  <div id="summaryView"></div>
+  <div id="expensesView" style="display:none"></div>
+  <div id="receivablesView" style="display:none"></div>
+  <div id="employeesView" style="display:none"></div>
+  <div id="lendingView" style="display:none"></div>
+  <div id="machineryView" style="display:none"></div>
+  <div id="consumablesView" style="display:none"></div>
+  <div id="staffsubView" style="display:none"></div>
+</div>
+</div>
+
+<script>
+const CATEGORIES = [
+  { name: "Fuel & Lubricants", color: "#C1622D" },
+  { name: "Machinery Parts & Maintenance", color: "#3E5C68" },
+  { name: "Staff Salaries", color: "#8A6E4B" },
+  { name: "Staff Allowances", color: "#B08968" },
+  { name: "Site Boarding & Lodging", color: "#6B7F6E" },
+  { name: "Transport", color: "#5C7A99" },
+  { name: "Loan EMI / Interest", color: "#9A4B34" },
+  { name: "Office & Admin", color: "#7A6A53" },
+  { name: "Other", color: "#8C8577" },
+];
+const PAYMENT_MODES = ["Cash", "Bank Transfer", "UPI", "Cheque"];
+const STATUSES = ["Pending", "Partially Paid", "Fully Paid"];
+
+const fmtINR = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+const todayStr = () => new Date().toISOString().slice(0,10);
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+
+let expenses = JSON.parse(localStorage.getItem("rigledger_expenses") || "[]");
+let receivables = JSON.parse(localStorage.getItem("rigledger_receivables") || "[]");
+let employees = JSON.parse(localStorage.getItem("rigledger_employees") || "[]");
+let lendings = JSON.parse(localStorage.getItem("rigledger_lendings") || "[]");
+let reimbursements = JSON.parse(localStorage.getItem("rigledger_reimbursements") || "[]");
+let attendance = JSON.parse(localStorage.getItem("rigledger_attendance") || "[]");
+let machines = JSON.parse(localStorage.getItem("rigledger_machines") || "[]");
+let machinePayments = JSON.parse(localStorage.getItem("rigledger_machinePayments") || "[]");
+let consumables = JSON.parse(localStorage.getItem("rigledger_consumables") || "[]");
+
+// ---------------- Cloud sync (Firestore) ----------------
+const firebaseConfig = {
+  apiKey: "AIzaSyDd64pAa4KpTXG98LQ2tdTfYMfwFDaExao",
+  authDomain: "rig-ledger-bebe1.firebaseapp.com",
+  projectId: "rig-ledger-bebe1",
+  storageBucket: "rig-ledger-bebe1.firebasestorage.app",
+  messagingSenderId: "197129928815",
+  appId: "1:197129928815:web:dd0c2a64a6c1fdfb83cd9a"
+};
+let db = null, ledgerDocRef = null, cloudReady = false, storage = null, submissionsRef = null, checkinsRef = null, meterReadingsRef = null, taskLogsRef = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  ledgerDocRef = db.collection("ledger").doc("main");
+  storage = firebase.storage();
+  submissionsRef = db.collection("staffSubmissions");
+  checkinsRef = db.collection("checkins");
+  meterReadingsRef = db.collection("meterReadings");
+  taskLogsRef = db.collection("taskLogs");
+  cloudReady = true;
+} catch (e) { cloudReady = false; }
+
+function setStatus(text) {
+  const status = document.getElementById("saveStatus");
+  if (status) status.textContent = text;
+}
+
+function save() {
+  setStatus("saving…");
+  localStorage.setItem("rigledger_expenses", JSON.stringify(expenses));
+  localStorage.setItem("rigledger_receivables", JSON.stringify(receivables));
+  localStorage.setItem("rigledger_employees", JSON.stringify(employees));
+  localStorage.setItem("rigledger_lendings", JSON.stringify(lendings));
+  localStorage.setItem("rigledger_reimbursements", JSON.stringify(reimbursements));
+  localStorage.setItem("rigledger_attendance", JSON.stringify(attendance));
+  localStorage.setItem("rigledger_machines", JSON.stringify(machines));
+  localStorage.setItem("rigledger_machinePayments", JSON.stringify(machinePayments));
+  localStorage.setItem("rigledger_consumables", JSON.stringify(consumables));
+  if (cloudReady) {
+    ledgerDocRef.set({
+      expenses, receivables, employees, lendings, reimbursements, attendance, machines, machinePayments, consumables,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => setStatus("synced")).catch(() => setStatus("saved (offline)"));
+  } else {
+    setTimeout(() => setStatus("saved"), 150);
+  }
+}
+
+function renderAll() {
+  renderSummary();
+  renderExpenses();
+  renderReceivables();
+  renderEmployees();
+  renderLending();
+  renderMachinery();
+  renderConsumables();
+}
+
+async function initCloudSync() {
+  if (!cloudReady) { renderAll(); return; }
+  try {
+    const snap = await ledgerDocRef.get();
+    if (snap.exists) {
+      const data = snap.data();
+      expenses = data.expenses || [];
+      receivables = data.receivables || [];
+      employees = data.employees || [];
+      lendings = data.lendings || [];
+      reimbursements = data.reimbursements || [];
+      attendance = data.attendance || [];
+      machines = data.machines || [];
+      machinePayments = data.machinePayments || [];
+      consumables = data.consumables || [];
+      localStorage.setItem("rigledger_expenses", JSON.stringify(expenses));
+      localStorage.setItem("rigledger_receivables", JSON.stringify(receivables));
+      localStorage.setItem("rigledger_employees", JSON.stringify(employees));
+      localStorage.setItem("rigledger_lendings", JSON.stringify(lendings));
+      localStorage.setItem("rigledger_reimbursements", JSON.stringify(reimbursements));
+      localStorage.setItem("rigledger_attendance", JSON.stringify(attendance));
+      localStorage.setItem("rigledger_machines", JSON.stringify(machines));
+      localStorage.setItem("rigledger_machinePayments", JSON.stringify(machinePayments));
+      localStorage.setItem("rigledger_consumables", JSON.stringify(consumables));
+    } else if (expenses.length || receivables.length || employees.length || lendings.length || reimbursements.length || attendance.length || machines.length || machinePayments.length || consumables.length) {
+      ledgerDocRef.set({
+        expenses, receivables, employees, lendings, reimbursements, attendance, machines, machinePayments, consumables,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(() => {});
+    }
+  } catch (e) { /* offline on first load — fall back to local data */ }
+
+  renderAll();
+
+  ledgerDocRef.onSnapshot((snap) => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const data = snap.data();
+    expenses = data.expenses || [];
+    receivables = data.receivables || [];
+    employees = data.employees || [];
+    lendings = data.lendings || [];
+    reimbursements = data.reimbursements || [];
+    attendance = data.attendance || [];
+    machines = data.machines || [];
+    machinePayments = data.machinePayments || [];
+    consumables = data.consumables || [];
+    localStorage.setItem("rigledger_expenses", JSON.stringify(expenses));
+    localStorage.setItem("rigledger_receivables", JSON.stringify(receivables));
+    localStorage.setItem("rigledger_employees", JSON.stringify(employees));
+    localStorage.setItem("rigledger_lendings", JSON.stringify(lendings));
+    localStorage.setItem("rigledger_reimbursements", JSON.stringify(reimbursements));
+    localStorage.setItem("rigledger_attendance", JSON.stringify(attendance));
+    localStorage.setItem("rigledger_machines", JSON.stringify(machines));
+    localStorage.setItem("rigledger_machinePayments", JSON.stringify(machinePayments));
+    localStorage.setItem("rigledger_consumables", JSON.stringify(consumables));
+    renderAll();
+    setStatus("updated from another device");
+  }, () => {});
+}
+
+document.getElementById("stamp").textContent = "LOG NO. " + (1000 + Math.floor(Math.random()*8999));
+
+// ---------------- Tabs ----------------
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ["summary","expenses","receivables","employees","lending","machinery","consumables","staffsub"].forEach(t => {
+      document.getElementById(t+"View").style.display = (t === btn.dataset.tab) ? "" : "none";
+    });
+    if (btn.dataset.tab === "summary") renderSummary();
+    if (btn.dataset.tab === "lending") renderLending();
+    if (btn.dataset.tab === "machinery") renderMachinery();
+    if (btn.dataset.tab === "consumables") renderConsumables();
+    if (btn.dataset.tab === "staffsub") renderStaffSubmissions();
+  });
+});
+
+// ---------------- Expenses ----------------
+let editingExpenseId = null;
+
+function renderExpensesForm() {
+  const editing = expenses.find(e => e.id === editingExpenseId);
+  return `
+  <div class="card">
+    ${editing ? `<div style="font-size:12px;color:#C1622D;font-weight:600;margin-bottom:10px;">EDITING ENTRY — make changes and tap Update</div>` : ""}
+    <div class="grid-form">
+      <div><label>Date</label><input type="date" id="exp_date" value="${editing ? editing.date : todayStr()}"></div>
+      <div><label>Category</label>
+        <select id="exp_cat">${CATEGORIES.map(c=>`<option value="${c.name}" ${editing && editing.category===c.name ? "selected" : ""}>${c.name}</option>`).join("")}</select>
+      </div>
+      <div class="span2"><label>Description</label><input type="text" id="exp_desc" placeholder="e.g. Diesel refill" value="${editing ? (editing.description||"").replace(/"/g,'&quot;') : ""}"></div>
+      <div><label>Amount (₹)</label><input type="number" id="exp_amt" placeholder="0" value="${editing ? editing.amount : ""}"></div>
+      <div><label>Payment Mode</label><select id="exp_mode">${PAYMENT_MODES.map(m=>`<option ${editing && editing.mode===m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+      <div><label>Job / Site</label><input type="text" id="exp_site" placeholder="optional" value="${editing ? (editing.site||"").replace(/"/g,'&quot;') : ""}"></div>
+      <div><label>Employee (optional)</label><select id="exp_emp">
+        <option value="">—</option>
+        ${employees.map(e=>`<option value="${e.name}" ${editing && editing.employeeName===e.name ? "selected":""}>${e.name}</option>`).join("")}
+      </select></div>
+    </div>
+    <button class="btn btn-rust" id="exp_add">${editing ? "✓ Update Expense" : "+ Log Expense"}</button>
+    ${editing ? `<button class="btn" id="exp_cancel" style="background:#8C8577;">Cancel</button>` : ""}
+  </div>`;
+}
+
+function renderExpensesTable() {
+  if (!expenses.length) return `<div class="empty">No expenses logged yet. Add your first entry above.</div>`;
+  const sorted = [...expenses].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(r => {
+    const cat = CATEGORIES.find(c=>c.name===r.category) || CATEGORIES[CATEGORIES.length-1];
+    return `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${r.date}</td>
+      <td><span class="cat-dot" style="background:${cat.color}"></span>${r.category}${r.employeeName ? ` <span style="color:#8C8577;font-size:12px;">(${r.employeeName})</span>` : ""}</td>
+      <td>${r.description || "—"}</td>
+      <td style="color:#8C8577">${r.site || "—"}</td>
+      <td style="color:#8C8577">${r.mode}</td>
+      <td class="num" style="font-weight:600">${fmtINR(r.amount)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${r.id}" data-kind="exp-edit" title="Edit">✎</button>
+        <button class="del-btn" data-id="${r.id}" data-kind="exp">✕</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Site</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+// ---------------- Reimbursements ----------------
+function renderReimbursementsForm() {
+  return `
+  <div class="card">
+    <div class="section-title">Reimbursement Received <span style="font-weight:400;color:#8C8577;font-size:12px;">(money someone paid back to you for an expense above)</span></div>
+    <div class="grid-form">
+      <div><label>Date</label><input type="date" id="reim_date" value="${todayStr()}"></div>
+      <div><label>Amount (₹)</label><input type="number" id="reim_amt" placeholder="0"></div>
+      <div><label>From</label><input type="text" id="reim_from" placeholder="e.g. Didi"></div>
+      <div class="span2"><label>Note (optional)</label><input type="text" id="reim_note" placeholder="e.g. sweets for site"></div>
+    </div>
+    <button class="btn btn-rust" id="reim_add">+ Log Reimbursement</button>
+  </div>`;
+}
+
+function renderReimbursementsTable() {
+  if (!reimbursements.length) return "";
+  const sorted = [...reimbursements].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(r => `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${r.date}</td>
+      <td>${r.from || "—"}</td>
+      <td>${r.note || "—"}</td>
+      <td class="num" style="font-weight:600;color:#3E5C68">${fmtINR(r.amount)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${r.id}" data-kind="reim">✕</button>
+      </td>
+    </tr>`).join("");
+  return `<div class="card">
+    <div class="section-title">Reimbursements Log</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Date</th><th>From</th><th>Note</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function renderReimbursements() {
+  const el = document.getElementById("reimbursementsBlock");
+  el.innerHTML = renderReimbursementsForm() + renderReimbursementsTable();
+  document.getElementById("reim_add").addEventListener("click", () => {
+    const amt = parseFloat(document.getElementById("reim_amt").value);
+    if (!amt || amt <= 0) return;
+    reimbursements.unshift({
+      id: uid(),
+      date: document.getElementById("reim_date").value,
+      amount: amt,
+      from: document.getElementById("reim_from").value,
+      note: document.getElementById("reim_note").value,
+    });
+    save();
+    renderReimbursements();
+  });
+  el.querySelectorAll(".del-btn[data-kind='reim']").forEach(b => {
+    b.addEventListener("click", () => {
+      reimbursements = reimbursements.filter(r => r.id !== b.dataset.id);
+      save();
+      renderReimbursements();
+    });
+  });
+}
+
+function renderExpenses() {
+  const el = document.getElementById("expensesView");
+  el.innerHTML = renderExpensesForm() + renderExpensesTable() + `<div id="reimbursementsBlock"></div>`;
+  renderReimbursements();
+  document.getElementById("exp_add").addEventListener("click", () => {
+    const amt = parseFloat(document.getElementById("exp_amt").value);
+    if (!amt || amt <= 0) return;
+    const payload = {
+      date: document.getElementById("exp_date").value,
+      category: document.getElementById("exp_cat").value,
+      description: document.getElementById("exp_desc").value,
+      amount: amt,
+      mode: document.getElementById("exp_mode").value,
+      site: document.getElementById("exp_site").value,
+      employeeName: document.getElementById("exp_emp").value || "",
+    };
+    if (editingExpenseId) {
+      const idx = expenses.findIndex(e => e.id === editingExpenseId);
+      if (idx > -1) expenses[idx] = { ...expenses[idx], ...payload };
+      editingExpenseId = null;
+    } else {
+      expenses.unshift({ id: uid(), ...payload });
+    }
+    save();
+    renderExpenses();
+  });
+  const cancelBtn = document.getElementById("exp_cancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", () => {
+    editingExpenseId = null;
+    renderExpenses();
+  });
+  el.querySelectorAll(".del-btn[data-kind='exp']").forEach(b => {
+    b.addEventListener("click", () => {
+      expenses = expenses.filter(e => e.id !== b.dataset.id);
+      if (editingExpenseId === b.dataset.id) editingExpenseId = null;
+      save();
+      renderExpenses();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='exp-edit']").forEach(b => {
+    b.addEventListener("click", () => {
+      editingExpenseId = b.dataset.id;
+      renderExpenses();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+// ---------------- Receivables ----------------
+let editingReceivableId = null;
+
+function renderReceivablesForm() {
+  const editing = receivables.find(r => r.id === editingReceivableId);
+  return `
+  <div class="card">
+    ${editing ? `<div style="font-size:12px;color:#3E5C68;font-weight:600;margin-bottom:10px;">EDITING ENTRY — make changes and tap Update</div>` : ""}
+    <div class="grid-form">
+      <div><label>Date</label><input type="date" id="rec_date" value="${editing ? editing.date : todayStr()}"></div>
+      <div><label>Client</label><input type="text" id="rec_client" placeholder="e.g. ABC Telecom" value="${editing ? (editing.client||"").replace(/"/g,'&quot;') : ""}"></div>
+      <div><label>Job / Site</label><input type="text" id="rec_site" placeholder="optional" value="${editing ? (editing.site||"").replace(/"/g,'&quot;') : ""}"></div>
+      <div><label>Invoice Amount (₹)</label><input type="number" id="rec_inv" placeholder="0" value="${editing ? editing.invoiceAmt : ""}"></div>
+      <div><label>Received (₹)</label><input type="number" id="rec_recv" placeholder="0" value="${editing ? editing.received : ""}"></div>
+      <div><label>Status</label><select id="rec_status">${STATUSES.map(s=>`<option ${editing && editing.status===s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+    </div>
+    <button class="btn btn-steel" id="rec_add">${editing ? "✓ Update Invoice" : "+ Log Invoice"}</button>
+    ${editing ? `<button class="btn" id="rec_cancel" style="background:#8C8577;">Cancel</button>` : ""}
+  </div>`;
+}
+
+function renderReceivablesTable() {
+  if (!receivables.length) return `<div class="empty">No invoices logged yet. Add your first job above.</div>`;
+  const sorted = [...receivables].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(r => {
+    const pending = r.invoiceAmt - r.received;
+    const sc = r.status === "Fully Paid" ? "#3E7A4E" : r.status === "Partially Paid" ? "#C1622D" : "#B04A2A";
+    return `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${r.date}</td>
+      <td style="font-weight:600">${r.client}</td>
+      <td style="color:#8C8577">${r.site || "—"}</td>
+      <td class="num">${fmtINR(r.invoiceAmt)}</td>
+      <td class="num">${fmtINR(r.received)}</td>
+      <td class="num" style="font-weight:600;color:${pending>0?'#B04A2A':'#3E7A4E'}">${fmtINR(pending)}</td>
+      <td><span class="status-badge" style="color:${sc};border-color:${sc}">${r.status}</span></td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${r.id}" data-kind="rec-edit" title="Edit">✎</button>
+        <button class="del-btn" data-id="${r.id}" data-kind="rec">✕</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Date</th><th>Client</th><th>Site</th><th class="num">Invoiced</th><th class="num">Received</th><th class="num">Pending</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function renderReceivables() {
+  const el = document.getElementById("receivablesView");
+  el.innerHTML = renderReceivablesForm() + renderReceivablesTable();
+  document.getElementById("rec_add").addEventListener("click", () => {
+    const client = document.getElementById("rec_client").value.trim();
+    const inv = parseFloat(document.getElementById("rec_inv").value);
+    if (!client || !inv || inv <= 0) return;
+    const payload = {
+      date: document.getElementById("rec_date").value,
+      client, site: document.getElementById("rec_site").value,
+      invoiceAmt: inv,
+      received: parseFloat(document.getElementById("rec_recv").value) || 0,
+      status: document.getElementById("rec_status").value,
+    };
+    if (editingReceivableId) {
+      const idx = receivables.findIndex(r => r.id === editingReceivableId);
+      if (idx > -1) receivables[idx] = { ...receivables[idx], ...payload };
+      editingReceivableId = null;
+    } else {
+      receivables.unshift({ id: uid(), ...payload });
+    }
+    save();
+    renderReceivables();
+  });
+  const cancelBtn2 = document.getElementById("rec_cancel");
+  if (cancelBtn2) cancelBtn2.addEventListener("click", () => {
+    editingReceivableId = null;
+    renderReceivables();
+  });
+  el.querySelectorAll(".del-btn[data-kind='rec']").forEach(b => {
+    b.addEventListener("click", () => {
+      receivables = receivables.filter(r => r.id !== b.dataset.id);
+      if (editingReceivableId === b.dataset.id) editingReceivableId = null;
+      save();
+      renderReceivables();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='rec-edit']").forEach(b => {
+    b.addEventListener("click", () => {
+      editingReceivableId = b.dataset.id;
+      renderReceivables();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+// ---------------- Employees ----------------
+let attendanceDate = new Date().toISOString().slice(0,10);
+
+function monthKey(dateStr) { return dateStr.slice(0,7); } // YYYY-MM
+
+// Returns the effective per-day rate for an employee, respecting their pay type.
+// Legacy employees (no payType saved) default to "monthly" using the old monthlyRate field.
+function getDailyRate(emp) {
+  const payType = emp.payType || "monthly";
+  const rate = emp.rate != null ? emp.rate : (emp.monthlyRate || 0);
+  return payType === "daily" ? rate : rate / 30;
+}
+
+function renderEmployees() {
+  const el = document.getElementById("employeesView");
+  const curMonth = monthKey(attendanceDate);
+
+  const breakdownRows = employees.map(emp => {
+    const salaryTotal = expenses
+      .filter(e => (e.category === "Staff Salaries" || e.category === "Staff Allowances") && e.employeeName === emp.name)
+      .reduce((s,e)=>s+e.amount, 0);
+    const empLendings = lendings.filter(l => l.employeeName === emp.name);
+    const lentTotal = empLendings.reduce((s,l)=>s+(l.lentAmount||0),0);
+    const repaidTotal = empLendings.reduce((s,l)=>s+(l.repaidAmount||0),0);
+    const balance = lentTotal - repaidTotal;
+
+    // Attendance-based salary (current attendance month)
+    const empAttendance = attendance.filter(a => a.employeeName === emp.name && monthKey(a.date) === curMonth);
+    const daysPresent = empAttendance.reduce((s,a) => s + (a.status === "present" ? 1 : a.status === "half" ? 0.5 : 0), 0);
+    const payType = emp.payType || "monthly";
+    const rate = emp.rate != null ? emp.rate : (emp.monthlyRate || 0);
+    const dailyRate = getDailyRate(emp);
+    const salaryEarned = daysPresent * dailyRate;
+    const salaryPaidThisMonth = expenses
+      .filter(e => (e.category === "Staff Salaries" || e.category === "Staff Allowances") && e.employeeName === emp.name && monthKey(e.date) === curMonth)
+      .reduce((s,e)=>s+e.amount, 0);
+    const dueBalance = salaryEarned - salaryPaidThisMonth;
+
+    return { name: emp.name, salaryTotal, lentTotal, repaidTotal, balance, daysPresent, payType, rate, dailyRate, salaryEarned, salaryPaidThisMonth, dueBalance };
+  }).sort((a,b)=>b.salaryTotal-a.salaryTotal);
+
+  const breakdownHtml = employees.length === 0 ? "" : `
+    <div class="card">
+      <div class="section-title">Lifetime Totals (all-time, not just this month)</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Employee</th><th class="num">Salary/Allowance Paid (lifetime)</th><th class="num">Personal Loans Given</th><th class="num">Personal Loans Repaid</th><th class="num">Loan Balance Owed</th></tr></thead>
+        <tbody>${breakdownRows.map(r => `<tr>
+          <td style="font-weight:600">${r.name}</td>
+          <td class="num">${fmtINR(r.salaryTotal)}</td>
+          <td class="num">${fmtINR(r.lentTotal)}</td>
+          <td class="num">${fmtINR(r.repaidTotal)}</td>
+          <td class="num" style="font-weight:600;color:${r.balance>0?'#B04A2A':'#3E7A4E'}">${fmtINR(r.balance)}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+      <div style="font-size:12px;color:#8C8577;margin-top:10px;">"Loan Balance Owed" is only for personal loans/advances (Lending tab) — it has no connection to salary. For salary due, see the "Attendance &amp; Salary Due" table below. Salary total only counts expenses where the Employee field was set.</div>
+    </div>`;
+
+  const monthLabel = new Date(curMonth + "-01").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const attendanceSummaryHtml = employees.length === 0 ? "" : `
+    <div class="card">
+      <div class="section-title">Attendance &amp; Salary Due — ${monthLabel}</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Employee</th><th class="num">Rate</th><th class="num">Days Present</th><th class="num">Salary Earned</th><th class="num">Paid</th><th class="num">Due</th></tr></thead>
+        <tbody>${breakdownRows.map(r => `<tr>
+          <td style="font-weight:600">${r.name}</td>
+          <td class="num">${r.rate ? fmtINR(r.rate) + (r.payType === "daily" ? "/day" : "/mo") : `<span style="color:#8C8577;">not set</span>`}</td>
+          <td class="num">${r.daysPresent}</td>
+          <td class="num">${fmtINR(r.salaryEarned)}</td>
+          <td class="num">${fmtINR(r.salaryPaidThisMonth)}</td>
+          <td class="num" style="font-weight:600;color:${r.dueBalance>0?'#B04A2A':'#3E7A4E'}">${fmtINR(r.dueBalance)}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+      <div style="font-size:12px;color:#8C8577;margin-top:10px;">For Monthly staff: Salary Earned = Days Present × (Monthly Rate ÷ 30). For Daily-rate staff: Salary Earned = Days Present × Daily Rate directly. Due = Earned − Paid this month. Set each employee's pay type and rate below to enable this.</div>
+    </div>`;
+
+  const dayLabel = new Date(attendanceDate).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
+  const markingHtml = employees.length === 0 ? "" : `
+    <div class="card">
+      <div class="section-title">Mark Attendance</div>
+      <div class="grid-form">
+        <div><label>Date</label><input type="date" id="att_date" value="${attendanceDate}"></div>
+      </div>
+      <div style="font-size:12px;color:#8C8577;margin:6px 0 10px;">${dayLabel}</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Employee</th><th style="text-align:right">Status</th></tr></thead>
+        <tbody>${employees.map(emp => {
+          const rec = attendance.find(a => a.employeeName === emp.name && a.date === attendanceDate);
+          const cur = rec ? rec.status : null;
+          const btn = (status, label) => `<button class="att-btn${cur===status?' active':''}" data-emp="${emp.name}" data-status="${status}" style="padding:6px 10px;margin-left:4px;border-radius:6px;border:1px solid #D8D2C6;background:${cur===status?'#5C4A3A':'#fff'};color:${cur===status?'#fff':'#333'};font-size:12px;cursor:pointer;">${label}</button>`;
+          return `<tr><td style="font-weight:600">${emp.name}</td>
+            <td style="text-align:right">${btn('present','P')}${btn('half','H')}${btn('absent','A')}</td></tr>`;
+        }).join("")}</tbody>
+      </table></div>
+    </div>`;
+
+  const listHtml = employees.length === 0
+    ? `<div class="empty">No employees added yet. Add names above so they show up in the Lending tab and Expense form.</div>`
+    : `<div class="tbl-wrap"><table>
+        <thead><tr><th>Name</th><th>Pay Type</th><th class="num">Rate</th><th>Staff PIN</th><th></th></tr></thead>
+        <tbody>${employees.map(emp => { const pt = emp.payType || "monthly"; const r = emp.rate != null ? emp.rate : (emp.monthlyRate || ""); return `
+          <tr><td style="font-weight:600">${emp.name}</td>
+          <td>
+            <select class="emp-paytype-input" data-id="${emp.id}" style="border:1px solid #D8D2C6;border-radius:6px;padding:4px 6px;">
+              <option value="monthly" ${pt==="monthly"?"selected":""}>Monthly</option>
+              <option value="daily" ${pt==="daily"?"selected":""}>Daily</option>
+            </select>
+          </td>
+          <td class="num"><input type="number" class="emp-rate-input" data-id="${emp.id}" value="${r}" placeholder="${pt==='daily'?'e.g. 700':'e.g. 15000'}" style="width:90px;text-align:right;border:1px solid #D8D2C6;border-radius:6px;padding:4px 6px;"></td>
+          <td><input type="text" inputmode="numeric" maxlength="6" class="emp-pin-input" data-id="${emp.id}" value="${emp.pin || ''}" placeholder="e.g. 1234" style="width:80px;border:1px solid #D8D2C6;border-radius:6px;padding:4px 6px;"></td>
+          <td style="text-align:right"><button class="del-btn" data-id="${emp.id}" data-kind="emp">✕</button></td></tr>
+        `; }).join("")}</tbody>
+      </table></div>`;
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="grid-form">
+        <div class="span2"><label>Employee Name</label><input type="text" id="emp_name" placeholder="e.g. Ramesh Kumar"></div>
+      </div>
+      <button class="btn btn-rust" id="emp_add">+ Add Employee</button>
+    </div>
+    ${markingHtml}
+    ${attendanceSummaryHtml}
+    ${breakdownHtml}
+    ${listHtml}
+    ${employees.length ? `<div style="font-size:12px;color:#8C8577;margin-top:10px;"><strong>Every employee needs a "Staff PIN" set (4-6 digits) before they can submit anything on the staff app</strong> — without one, that name is blocked from checking in, logging claims, etc. To cut off someone who has left: either change their PIN to a new code only you know, or delete them from this list. Clearing the PIN field blocks them entirely instead of unlocking them.</div>` : ""}
+  `;
+
+  document.getElementById("emp_add").addEventListener("click", () => {
+    const name = document.getElementById("emp_name").value.trim();
+    if (!name) return;
+    employees.unshift({ id: uid(), name, payType: "monthly", rate: 0 });
+    save();
+    renderEmployees();
+  });
+  el.querySelectorAll(".del-btn[data-kind='emp']").forEach(b => {
+    b.addEventListener("click", () => {
+      employees = employees.filter(e => e.id !== b.dataset.id);
+      save();
+      renderEmployees();
+    });
+  });
+  el.querySelectorAll(".emp-paytype-input").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const emp = employees.find(e => e.id === sel.dataset.id);
+      if (emp) {
+        emp.payType = sel.value;
+        save();
+        renderEmployees();
+      }
+    });
+  });
+  el.querySelectorAll(".emp-rate-input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const emp = employees.find(e => e.id === inp.dataset.id);
+      if (emp) {
+        emp.rate = parseFloat(inp.value) || 0;
+        save();
+        renderEmployees();
+      }
+    });
+  });
+  el.querySelectorAll(".emp-pin-input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const emp = employees.find(e => e.id === inp.dataset.id);
+      if (emp) {
+        emp.pin = inp.value.trim();
+        save();
+        renderEmployees();
+      }
+    });
+  });
+  const dateInput = document.getElementById("att_date");
+  if (dateInput) {
+    dateInput.addEventListener("change", () => {
+      attendanceDate = dateInput.value;
+      renderEmployees();
+    });
+  }
+  el.querySelectorAll(".att-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      const empName = b.dataset.emp, status = b.dataset.status;
+      const existing = attendance.find(a => a.employeeName === empName && a.date === attendanceDate);
+      if (existing) {
+        if (existing.status === status) {
+          attendance = attendance.filter(a => a !== existing); // toggle off
+        } else {
+          existing.status = status;
+        }
+      } else {
+        attendance.push({ id: uid(), employeeName: empName, date: attendanceDate, status });
+      }
+      save();
+      renderEmployees();
+    });
+  });
+}
+
+// ---------------- Lending ----------------
+let editingLendingId = null;
+
+function renderLendingForm() {
+  const editing = lendings.find(l => l.id === editingLendingId);
+  const empOptions = employees.length
+    ? employees.map(e => `<option value="${e.name}" ${editing && editing.employeeName===e.name ? "selected":""}>${e.name}</option>`).join("")
+    : `<option value="">Add employees in the Employees tab first</option>`;
+  return `
+  <div class="card">
+    ${editing ? `<div style="font-size:12px;color:#C1622D;font-weight:600;margin-bottom:10px;">EDITING ENTRY — make changes and tap Update</div>` : ""}
+    <div class="grid-form">
+      <div><label>Date</label><input type="date" id="ln_date" value="${editing ? editing.date : todayStr()}"></div>
+      <div><label>Employee</label><select id="ln_emp">${empOptions}</select></div>
+      <div><label>Amount Lent (₹)</label><input type="number" id="ln_lent" placeholder="0" value="${editing ? editing.lentAmount : ""}"></div>
+      <div><label>Amount Repaid (₹)</label><input type="number" id="ln_repaid" placeholder="0" value="${editing ? editing.repaidAmount : ""}"></div>
+      <div class="span2"><label>Notes</label><input type="text" id="ln_notes" placeholder="optional" value="${editing ? (editing.notes||"").replace(/"/g,'&quot;') : ""}"></div>
+    </div>
+    <button class="btn btn-rust" id="ln_add">${editing ? "✓ Update Entry" : "+ Log Lending"}</button>
+    ${editing ? `<button class="btn" id="ln_cancel" style="background:#8C8577;">Cancel</button>` : ""}
+  </div>`;
+}
+
+function renderLendingSummary() {
+  if (!lendings.length) return "";
+  const byEmp = {};
+  lendings.forEach(l => {
+    if (!byEmp[l.employeeName]) byEmp[l.employeeName] = { lent: 0, repaid: 0 };
+    byEmp[l.employeeName].lent += l.lentAmount;
+    byEmp[l.employeeName].repaid += l.repaidAmount;
+  });
+  const rows = Object.entries(byEmp).map(([name, v]) => {
+    const bal = v.lent - v.repaid;
+    return `<tr>
+      <td style="font-weight:600">${name}</td>
+      <td class="num">${fmtINR(v.lent)}</td>
+      <td class="num">${fmtINR(v.repaid)}</td>
+      <td class="num" style="font-weight:600;color:${bal>0?'#B04A2A':'#3E7A4E'}">${fmtINR(bal)}</td>
+    </tr>`;
+  }).join("");
+  return `<div class="card">
+    <div class="section-title">Balance Per Employee</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Employee</th><th class="num">Total Lent</th><th class="num">Total Repaid</th><th class="num">Balance Owed</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function renderLendingTable() {
+  if (!lendings.length) return `<div class="empty">No lending entries yet. Add one above.</div>`;
+  const sorted = [...lendings].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(l => {
+    const bal = l.lentAmount - l.repaidAmount;
+    return `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${l.date}</td>
+      <td style="font-weight:600">${l.employeeName}</td>
+      <td class="num">${fmtINR(l.lentAmount)}</td>
+      <td class="num">${fmtINR(l.repaidAmount)}</td>
+      <td class="num" style="font-weight:600;color:${bal>0?'#B04A2A':'#3E7A4E'}">${fmtINR(bal)}</td>
+      <td style="color:#8C8577">${l.notes || "—"}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${l.id}" data-kind="ln-edit" title="Edit">✎</button>
+        <button class="del-btn" data-id="${l.id}" data-kind="ln">✕</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Date</th><th>Employee</th><th class="num">Lent</th><th class="num">Repaid</th><th class="num">Balance</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function renderLending() {
+  const el = document.getElementById("lendingView");
+  el.innerHTML = renderLendingForm() + renderLendingSummary() + renderLendingTable();
+  document.getElementById("ln_add").addEventListener("click", () => {
+    const empName = document.getElementById("ln_emp").value;
+    const lent = parseFloat(document.getElementById("ln_lent").value) || 0;
+    if (!empName || lent <= 0) return;
+    const payload = {
+      date: document.getElementById("ln_date").value,
+      employeeName: empName,
+      lentAmount: lent,
+      repaidAmount: parseFloat(document.getElementById("ln_repaid").value) || 0,
+      notes: document.getElementById("ln_notes").value,
+    };
+    if (editingLendingId) {
+      const idx = lendings.findIndex(l => l.id === editingLendingId);
+      if (idx > -1) lendings[idx] = { ...lendings[idx], ...payload };
+      editingLendingId = null;
+    } else {
+      lendings.unshift({ id: uid(), ...payload });
+    }
+    save();
+    renderLending();
+  });
+  const lnCancel = document.getElementById("ln_cancel");
+  if (lnCancel) lnCancel.addEventListener("click", () => {
+    editingLendingId = null;
+    renderLending();
+  });
+  el.querySelectorAll(".del-btn[data-kind='ln']").forEach(b => {
+    b.addEventListener("click", () => {
+      lendings = lendings.filter(l => l.id !== b.dataset.id);
+      if (editingLendingId === b.dataset.id) editingLendingId = null;
+      save();
+      renderLending();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='ln-edit']").forEach(b => {
+    b.addEventListener("click", () => {
+      editingLendingId = b.dataset.id;
+      renderLending();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+// ---------------- Machinery Rental ----------------
+let editingMachinePaymentId = null;
+
+function daysBetween(d1, d2) {
+  const a = new Date(d1), b = new Date(d2);
+  return Math.max(0, Math.floor((b - a) / (1000*60*60*24)) + 1);
+}
+
+// Prorates by each calendar month's actual day count, so a full month never charges
+// more or less than the monthly rate regardless of whether that month has 28-31 days.
+function calcRentAccrued(startDate, endDate, monthlyRate) {
+  if (!monthlyRate) return 0;
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (end < start) return 0;
+  let total = 0;
+  let cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  while (cursor <= end) {
+    const year = cursor.getFullYear(), month = cursor.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthEnd = new Date(year, month + 1, 0);
+    const periodEnd = end < monthEnd ? end : monthEnd;
+    const daysCounted = Math.floor((periodEnd - cursor) / (1000*60*60*24)) + 1;
+    total += (daysCounted / daysInMonth) * monthlyRate;
+    cursor = new Date(year, month + 1, 1);
+  }
+  return total;
+}
+
+function renderMachineForm() {
+  return `
+  <div class="card">
+    <div class="section-title">Add Machine / Equipment</div>
+    <div class="grid-form">
+      <div><label>Machine Name</label><input type="text" id="mch_name" placeholder="e.g. JCB Excavator"></div>
+      <div><label>Owner Name</label><input type="text" id="mch_owner" placeholder="e.g. Suresh"></div>
+      <div><label>Monthly Rate (₹)</label><input type="number" id="mch_rate" placeholder="e.g. 40000"></div>
+      <div><label>Rental Start Date</label><input type="date" id="mch_start" value="${todayStr()}"></div>
+    </div>
+    <button class="btn btn-rust" id="mch_add">+ Add Machine</button>
+  </div>`;
+}
+
+function renderMachinesList() {
+  if (!machines.length) return `<div class="empty">No machines added yet. Add one above — e.g. a rented JCB excavator.</div>`;
+  const rows = machines.map(m => {
+    const paid = machinePayments.filter(p => p.machineId === m.id).reduce((s,p)=>s+p.amount,0);
+    const daysActive = daysBetween(m.startDate, m.endDate || todayStr());
+    const accrued = calcRentAccrued(m.startDate, m.endDate || todayStr(), m.monthlyRate || 0);
+    const due = accrued - paid;
+    return `<tr>
+      <td style="font-weight:600">${m.name}<div style="font-size:11px;color:#8C8577;font-weight:400;">Owner: ${m.owner}${m.endDate ? ' — rental ended' : ''}</div></td>
+      <td class="num">${fmtINR(m.monthlyRate||0)}</td>
+      <td style="text-align:center"><input type="date" class="mch-end-input" data-id="${m.id}" value="${m.endDate || ''}" style="border:1px solid #D8D2C6;border-radius:6px;padding:4px 6px;font-size:12px;"></td>
+      <td class="num">${fmtINR(accrued)}</td>
+      <td class="num">${fmtINR(paid)}</td>
+      <td class="num" style="font-weight:600;color:${due>0?'#B04A2A':'#3E7A4E'}">${fmtINR(due)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${m.id}" data-kind="mch">✕</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `<div class="card">
+    <div class="section-title">Machines &amp; Rent Due</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Machine</th><th class="num">Monthly Rate</th><th>Rental End Date</th><th class="num">Rent Accrued</th><th class="num">Paid</th><th class="num">Due</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <div style="font-size:12px;color:#8C8577;margin-top:10px;">Rent Accrued is calculated per calendar month at the full Monthly Rate, so a 31-day month never charges extra and a shorter month is prorated fairly by its own day count. Set a Rental End Date when you stop renting a machine or change owner — rent stops accruing after that date. Leave blank while the rental is still active. Add a new machine entry for a replacement machine/owner.</div>
+  </div>`;
+}
+
+function renderMachinePaymentForm() {
+  const editing = machinePayments.find(p => p.id === editingMachinePaymentId);
+  const options = machines.length
+    ? machines.map(m => `<option value="${m.id}" ${editing && editing.machineId===m.id ? "selected":""}>${m.name} (${m.owner})${m.endDate ? ' — ended' : ''}</option>`).join("")
+    : `<option value="">Add a machine above first</option>`;
+  return `
+  <div class="card">
+    ${editing ? `<div style="font-size:12px;color:#C1622D;font-weight:600;margin-bottom:10px;">EDITING PAYMENT — make changes and tap Update</div>` : ""}
+    <div class="section-title">Log Rent Payment</div>
+    <div class="grid-form">
+      <div><label>Machine</label><select id="mchp_machine">${options}</select></div>
+      <div><label>Date</label><input type="date" id="mchp_date" value="${editing ? editing.date : todayStr()}"></div>
+      <div><label>Amount Paid (₹)</label><input type="number" id="mchp_amount" placeholder="0" value="${editing ? editing.amount : ""}"></div>
+      <div class="span2"><label>Notes</label><input type="text" id="mchp_notes" placeholder="optional" value="${editing ? (editing.notes||"").replace(/"/g,'&quot;') : ""}"></div>
+    </div>
+    <button class="btn btn-rust" id="mchp_add">${editing ? "✓ Update Payment" : "+ Log Payment"}</button>
+    ${editing ? `<button class="btn" id="mchp_cancel" style="background:#8C8577;">Cancel</button>` : ""}
+  </div>`;
+}
+
+function renderMachinePaymentsTable() {
+  if (!machinePayments.length) return `<div class="empty">No rent payments logged yet.</div>`;
+  const sorted = [...machinePayments].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(p => {
+    const m = machines.find(mm => mm.id === p.machineId);
+    return `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${p.date}</td>
+      <td style="font-weight:600">${m ? m.name : "(removed machine)"}</td>
+      <td class="num">${fmtINR(p.amount)}</td>
+      <td style="color:#8C8577">${p.notes || "—"}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${p.id}" data-kind="mchp-edit" title="Edit">✎</button>
+        <button class="del-btn" data-id="${p.id}" data-kind="mchp">✕</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Date</th><th>Machine</th><th class="num">Amount</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function renderMachinery() {
+  const el = document.getElementById("machineryView");
+  if (!el) return;
+  el.innerHTML = renderMachineForm() + renderMachinesList() + renderMachinePaymentForm() + renderMachinePaymentsTable();
+
+  const mchAdd = document.getElementById("mch_add");
+  if (mchAdd) mchAdd.addEventListener("click", () => {
+    const name = document.getElementById("mch_name").value.trim();
+    const owner = document.getElementById("mch_owner").value.trim();
+    const rate = parseFloat(document.getElementById("mch_rate").value) || 0;
+    const start = document.getElementById("mch_start").value || todayStr();
+    if (!name || !owner) return;
+    machines.unshift({ id: uid(), name, owner, monthlyRate: rate, startDate: start, active: true });
+    save();
+    renderMachinery();
+  });
+
+  el.querySelectorAll(".del-btn[data-kind='mch']").forEach(b => {
+    b.addEventListener("click", () => {
+      machines = machines.filter(m => m.id !== b.dataset.id);
+      machinePayments = machinePayments.filter(p => p.machineId !== b.dataset.id);
+      save();
+      renderMachinery();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='mch-stop']").forEach(b => {
+    b.addEventListener("click", () => {
+      const m = machines.find(mm => mm.id === b.dataset.id);
+      if (m) m.active = false;
+      save();
+      renderMachinery();
+    });
+  });
+  el.querySelectorAll(".mch-end-input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const m = machines.find(mm => mm.id === inp.dataset.id);
+      if (m) {
+        m.endDate = inp.value || null;
+        save();
+        renderMachinery();
+      }
+    });
+  });
+
+  const mchpAdd = document.getElementById("mchp_add");
+  if (mchpAdd) mchpAdd.addEventListener("click", () => {
+    const machineId = document.getElementById("mchp_machine").value;
+    const amount = parseFloat(document.getElementById("mchp_amount").value) || 0;
+    if (!machineId || amount <= 0) return;
+    const payload = {
+      machineId,
+      date: document.getElementById("mchp_date").value,
+      amount,
+      notes: document.getElementById("mchp_notes").value,
+    };
+    if (editingMachinePaymentId) {
+      const idx = machinePayments.findIndex(p => p.id === editingMachinePaymentId);
+      if (idx > -1) machinePayments[idx] = { ...machinePayments[idx], ...payload };
+      editingMachinePaymentId = null;
+    } else {
+      machinePayments.unshift({ id: uid(), ...payload });
+    }
+    save();
+    renderMachinery();
+  });
+  const mchpCancel = document.getElementById("mchp_cancel");
+  if (mchpCancel) mchpCancel.addEventListener("click", () => {
+    editingMachinePaymentId = null;
+    renderMachinery();
+  });
+  el.querySelectorAll(".del-btn[data-kind='mchp']").forEach(b => {
+    b.addEventListener("click", () => {
+      machinePayments = machinePayments.filter(p => p.id !== b.dataset.id);
+      if (editingMachinePaymentId === b.dataset.id) editingMachinePaymentId = null;
+      save();
+      renderMachinery();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='mchp-edit']").forEach(b => {
+    b.addEventListener("click", () => {
+      editingMachinePaymentId = b.dataset.id;
+      renderMachinery();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+// ---------------- Consumables (per-shot/per-site) ----------------
+const CONSUMABLE_TYPES = [
+  { name: "Reamer", unit: "pcs" },
+  { name: "Drill Bit", unit: "pcs" },
+  { name: "Drilling Fluid / Bentonite", unit: "kg" },
+  { name: "Diesel (per shot)", unit: "L" },
+  { name: "Other", unit: "" },
+];
+let editingConsumableId = null;
+
+function renderConsumableForm() {
+  const editing = consumables.find(c => c.id === editingConsumableId);
+  return `
+  <div class="card">
+    ${editing ? `<div style="font-size:12px;color:#C1622D;font-weight:600;margin-bottom:10px;">EDITING ENTRY — make changes and tap Update</div>` : ""}
+    <div class="grid-form">
+      <div><label>Date</label><input type="date" id="cons_date" value="${editing ? editing.date : todayStr()}"></div>
+      <div><label>Type</label>
+        <select id="cons_type">${CONSUMABLE_TYPES.map(t=>`<option value="${t.name}" ${editing && editing.type===t.name ? "selected" : ""}>${t.name}</option>`).join("")}</select>
+      </div>
+      <div><label>Quantity</label><input type="number" id="cons_qty" placeholder="0" value="${editing ? editing.qty : ""}"></div>
+      <div><label>Unit</label><input type="text" id="cons_unit" placeholder="pcs / kg / L" value="${editing ? (editing.unit||"") : ""}"></div>
+      <div><label>Job / Site</label><input type="text" id="cons_site" placeholder="e.g. Lohardagga site" value="${editing ? (editing.site||"").replace(/"/g,'&quot;') : ""}"></div>
+      <div><label>Cost (₹, optional)</label><input type="number" id="cons_cost" placeholder="0" value="${editing ? (editing.cost||"") : ""}"></div>
+      <div class="span2"><label>Notes</label><input type="text" id="cons_notes" placeholder="optional" value="${editing ? (editing.notes||"").replace(/"/g,'&quot;') : ""}"></div>
+    </div>
+    <button class="btn btn-rust" id="cons_add">${editing ? "✓ Update Entry" : "+ Log Consumable"}</button>
+    ${editing ? `<button class="btn" id="cons_cancel" style="background:#8C8577;">Cancel</button>` : ""}
+  </div>`;
+}
+
+function renderConsumablesBySite() {
+  if (!consumables.length) return "";
+  const bySite = {};
+  consumables.forEach(c => {
+    const site = c.site || "(no site set)";
+    if (!bySite[site]) bySite[site] = {};
+    const key = c.type + (c.unit ? " (" + c.unit + ")" : "");
+    bySite[site][key] = (bySite[site][key] || 0) + (c.qty || 0);
+  });
+  const rows = Object.entries(bySite).map(([site, types]) => `
+    <tr>
+      <td style="font-weight:600">${site}</td>
+      <td>${Object.entries(types).map(([k,v]) => `${k}: ${v}`).join(", ")}</td>
+    </tr>`).join("");
+  return `<div class="card">
+    <div class="section-title">Consumption Per Site</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Site</th><th>Totals</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function renderConsumablesTable() {
+  if (!consumables.length) return `<div class="empty">No consumable usage logged yet. Track reamer, drill bit, bentonite, etc. per shot/site above.</div>`;
+  const sorted = [...consumables].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const rows = sorted.map(c => `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${c.date}</td>
+      <td style="font-weight:600">${c.type}</td>
+      <td class="num">${c.qty}${c.unit ? " " + c.unit : ""}</td>
+      <td style="color:#8C8577">${c.site || "—"}</td>
+      <td class="num">${c.cost ? fmtINR(c.cost) : "—"}</td>
+      <td style="color:#8C8577">${c.notes || "—"}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="del-btn" data-id="${c.id}" data-kind="cons-edit" title="Edit">✎</button>
+        <button class="del-btn" data-id="${c.id}" data-kind="cons">✕</button>
+      </td>
+    </tr>`).join("");
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th>Date</th><th>Type</th><th class="num">Qty</th><th>Site</th><th class="num">Cost</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function renderConsumables() {
+  const el = document.getElementById("consumablesView");
+  if (!el) return;
+  el.innerHTML = renderConsumableForm() + renderConsumablesBySite() + renderConsumablesTable();
+
+  document.getElementById("cons_add").addEventListener("click", () => {
+    const qty = parseFloat(document.getElementById("cons_qty").value);
+    if (!qty || qty <= 0) return;
+    const payload = {
+      date: document.getElementById("cons_date").value,
+      type: document.getElementById("cons_type").value,
+      qty,
+      unit: document.getElementById("cons_unit").value,
+      site: document.getElementById("cons_site").value,
+      cost: parseFloat(document.getElementById("cons_cost").value) || 0,
+      notes: document.getElementById("cons_notes").value,
+    };
+    if (editingConsumableId) {
+      const idx = consumables.findIndex(c => c.id === editingConsumableId);
+      if (idx > -1) consumables[idx] = { ...consumables[idx], ...payload };
+      editingConsumableId = null;
+    } else {
+      consumables.unshift({ id: uid(), ...payload });
+    }
+    save();
+    renderConsumables();
+  });
+  const consCancel = document.getElementById("cons_cancel");
+  if (consCancel) consCancel.addEventListener("click", () => {
+    editingConsumableId = null;
+    renderConsumables();
+  });
+  el.querySelectorAll(".del-btn[data-kind='cons']").forEach(b => {
+    b.addEventListener("click", () => {
+      consumables = consumables.filter(c => c.id !== b.dataset.id);
+      if (editingConsumableId === b.dataset.id) editingConsumableId = null;
+      save();
+      renderConsumables();
+    });
+  });
+  el.querySelectorAll(".del-btn[data-kind='cons-edit']").forEach(b => {
+    b.addEventListener("click", () => {
+      editingConsumableId = b.dataset.id;
+      renderConsumables();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+}
+
+// ---------------- Staff Submissions ----------------
+let staffSubmissionsCache = [];
+
+// Supports both old records (photoURL from Firebase Storage) and new records
+// (photoData — a base64 data URL stored directly in Firestore).
+function photoSrc(it) { return it.photoURL || it.photoData || ""; }
+
+function renderCheckins() {
+  const el = document.getElementById("checkinsBlock");
+  if (!el || !cloudReady) return;
+  checkinsRef.get().then(qs => {
+    const items = [];
+    qs.forEach(doc => items.push(doc.data()));
+    items.sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.time||"").localeCompare(a.time||""));
+    if (!items.length) { el.innerHTML = ""; return; }
+    el.innerHTML = `<div class="section-title" style="margin:18px 0 4px;">Site Check-ins &amp; Check-outs</div>` +
+      items.slice(0,30).map(it => {
+        const names = it.employeeNames || (it.employeeName ? [it.employeeName] : []);
+        const isCheckout = it.type === "checkout";
+        return `
+        <div class="card" style="padding:14px;">
+          <div style="font-weight:600;">${isCheckout ? "📦 " : ""}${names.join(", ") || "(no names)"} <span style="color:#8C8577;font-weight:400;font-size:12px;">— ${isCheckout ? "checked out" : "checked in"} ${it.date} at ${it.time || ""}</span></div>
+          ${photoSrc(it) ? `<a href="${photoSrc(it)}" target="_blank" rel="noopener"><img src="${photoSrc(it)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:10px;"></a>` : ""}
+          <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+            ${photoSrc(it) ? `<a href="${photoSrc(it)}" download target="_blank" style="font-size:12px;color:#C1622D;">⬇ Download photo</a>` : ""}
+            ${(it.lat && it.lng) ? `<a href="https://maps.google.com/?q=${it.lat},${it.lng}" target="_blank" rel="noopener" style="font-size:12px;color:#3E5C68;">📍 View location on map</a>` : `<span style="font-size:12px;color:#8C8577;">Location unavailable</span>`}
+          </div>
+          ${(names.length && !isCheckout) ? (it.applied
+            ? `<div style="margin-top:10px;font-size:12px;color:#3E7A4E;font-weight:600;">✓ Attendance confirmed for this check-in</div>`
+            : `<button class="btn btn-rust" data-id="${it.id}" data-kind="apply-checkin" style="margin-top:10px;padding:9px;font-size:13px;">✓ Confirm Attendance for ${names.length} ${names.length===1?"person":"people"}</button>`
+          ) : ""}
+          <button class="btn" data-id="${it.id}" data-kind="del-checkin" style="margin-top:10px;padding:7px 12px;font-size:12px;background:#8C8577;">🗑 Delete</button>
+        </div>`;
+      }).join("");
+
+    el.querySelectorAll("[data-kind='del-checkin']").forEach(b => {
+      b.addEventListener("click", () => {
+        if (!confirm("Delete this check-in/check-out entry?")) return;
+        checkinsRef.doc(b.dataset.id).delete().then(() => { renderCheckins(); renderStorageUsage(); }).catch(() => alert("Delete failed — check your internet."));
+      });
+    });
+
+    el.querySelectorAll("[data-kind='apply-checkin']").forEach(b => {
+      b.addEventListener("click", () => {
+        const it = items.find(x => x.id === b.dataset.id);
+        if (!it) return;
+        const names = it.employeeNames || (it.employeeName ? [it.employeeName] : []);
+        names.forEach(name => {
+          const already = attendance.some(a => a.employeeName === name && a.date === it.date);
+          if (!already) attendance.push({ id: uid(), employeeName: name, date: it.date, status: "present" });
+        });
+        save();
+        checkinsRef.doc(it.id).update({ applied: true }).catch(() => {});
+        renderCheckins();
+        renderEmployees();
+      });
+    });
+  }).catch(() => {});
+}
+
+function renderMeterReadings() {
+  const el = document.getElementById("meterReadingsBlock");
+  if (!el || !cloudReady) return;
+  meterReadingsRef.get().then(qs => {
+    const items = [];
+    qs.forEach(doc => items.push(doc.data()));
+    items.sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.time||"").localeCompare(a.time||""));
+    if (!items.length) { el.innerHTML = ""; return; }
+    el.innerHTML = `<div class="section-title" style="margin:18px 0 4px;">JCB / Machine Meter Photos</div>` +
+      items.slice(0,30).map(it => `
+        <div class="card" style="padding:14px;">
+          <div style="font-weight:600;">${it.kind === "start" ? "▶ Start" : "⏹ End"} — ${it.employeeName} <span style="color:#8C8577;font-weight:400;font-size:12px;">— ${it.date} at ${it.time || ""}</span></div>
+          ${photoSrc(it) ? `<a href="${photoSrc(it)}" target="_blank" rel="noopener"><img src="${photoSrc(it)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:10px;"></a>` : ""}
+          <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+            ${photoSrc(it) ? `<a href="${photoSrc(it)}" download target="_blank" style="font-size:12px;color:#C1622D;">⬇ Download photo</a>` : ""}
+            ${(it.lat && it.lng) ? `<a href="https://maps.google.com/?q=${it.lat},${it.lng}" target="_blank" rel="noopener" style="font-size:12px;color:#3E5C68;">📍 View location on map</a>` : ""}
+          </div>
+          <button class="btn" data-id="${it.id}" data-kind="del-meter" style="margin-top:10px;padding:7px 12px;font-size:12px;background:#8C8577;">🗑 Delete</button>
+        </div>`).join("");
+    el.querySelectorAll("[data-kind='del-meter']").forEach(b => {
+      b.addEventListener("click", () => {
+        if (!confirm("Delete this meter photo?")) return;
+        meterReadingsRef.doc(b.dataset.id).delete().then(() => { renderMeterReadings(); renderStorageUsage(); }).catch(() => alert("Delete failed — check your internet."));
+      });
+    });
+  }).catch(() => {});
+}
+
+function renderTaskLogs() {
+  const el = document.getElementById("taskLogsBlock");
+  if (!el || !cloudReady) return;
+  taskLogsRef.get().then(qs => {
+    const items = [];
+    qs.forEach(doc => items.push(doc.data()));
+    items.sort((a,b) => (b.date||"").localeCompare(a.date||""));
+    if (!items.length) { el.innerHTML = ""; return; }
+    el.innerHTML = `<div class="section-title" style="margin:18px 0 4px;">Staff Daily Task Logs</div>` +
+      `<div class="tbl-wrap"><table>
+        <thead><tr><th>Date</th><th>Time</th><th>Employee</th><th>Task</th><th></th></tr></thead>
+        <tbody>${items.slice(0,40).map(it => `<tr>
+          <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${it.date}</td>
+          <td style="font-family:'IBM Plex Mono',monospace;color:#8C8577;font-size:12.5px">${it.time || "—"}</td>
+          <td style="font-weight:600">${it.employeeName}</td>
+          <td>${it.note}${it.videoURL ? `<br><a href="${it.videoURL}" target="_blank" rel="noopener" style="font-size:12px;color:#C1622D;">▶ View video</a> <a href="${it.videoURL}" download style="font-size:12px;color:#C1622D;">⬇ Download</a>` : ""}${(it.lat && it.lng) ? `<br><a href="https://maps.google.com/?q=${it.lat},${it.lng}" target="_blank" rel="noopener" style="font-size:12px;color:#3E5C68;">📍 View location on map</a>` : ""}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="del-btn" data-id="${it.id}" data-kind="edit-task" title="Edit">✎</button>
+            <button class="del-btn" data-id="${it.id}" data-kind="del-task">✕</button>
+          </td>
+        </tr>`).join("")}</tbody>
+      </table></div>`;
+    el.querySelectorAll("[data-kind='edit-task']").forEach(b => {
+      b.addEventListener("click", () => {
+        const it = items.find(x => x.id === b.dataset.id);
+        if (!it) return;
+        const updated = prompt("Edit task log:", it.note);
+        if (updated === null || updated.trim() === "") return;
+        taskLogsRef.doc(it.id).update({ note: updated.trim() }).then(() => renderTaskLogs()).catch(() => alert("Update failed — check your internet."));
+      });
+    });
+    el.querySelectorAll("[data-kind='del-task']").forEach(b => {
+      b.addEventListener("click", () => {
+        if (!confirm("Delete this task log entry?")) return;
+        taskLogsRef.doc(b.dataset.id).delete().then(() => { renderTaskLogs(); renderStorageUsage(); }).catch(() => alert("Delete failed — check your internet."));
+      });
+    });
+  }).catch(() => {});
+}
+
+async function checkPendingBadge() {
+  if (!cloudReady) return;
+  try {
+    const qs = await submissionsRef.where("status", "==", "pending").get();
+    const badge = document.getElementById("pendingBadge");
+    if (qs.size > 0) { badge.textContent = qs.size; badge.style.display = "inline-block"; }
+    else { badge.style.display = "none"; }
+  } catch (e) {}
+}
+
+// ---------------- Storage Usage Indicator ----------------
+// Firestore's free tier gives 1GB total storage. There's no simple client API to
+// read the real total, so this estimates it by summing the JSON size of every
+// document across the collections that hold photos (the biggest space users) —
+// close enough to give the owner an early warning before actually hitting a limit.
+const FIRESTORE_FREE_LIMIT_BYTES = 1024 * 1024 * 1024; // 1GB
+
+function fmtBytes(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function renderStorageUsage() {
+  const el = document.getElementById("storageUsageBlock");
+  if (!el || !cloudReady) return;
+  el.innerHTML = `<div class="card" style="padding:12px 16px;"><div style="font-size:12px;color:#8C8577;">Checking storage usage…</div></div>`;
+  try {
+    const [subsSnap, checkinsSnap, meterSnap, taskSnap, ledgerSnap] = await Promise.all([
+      submissionsRef.get(), checkinsRef.get(), meterReadingsRef.get(), taskLogsRef.get(), ledgerDocRef.get()
+    ]);
+    let totalBytes = 0;
+    let photoCount = 0;
+    [subsSnap, checkinsSnap, meterSnap, taskSnap].forEach(snap => {
+      snap.forEach(doc => {
+        const data = doc.data();
+        totalBytes += JSON.stringify(data).length;
+        if (data.photoData || data.photoURL) photoCount++;
+      });
+    });
+    if (ledgerSnap.exists) totalBytes += JSON.stringify(ledgerSnap.data()).length;
+
+    const pct = Math.min(100, (totalBytes / FIRESTORE_FREE_LIMIT_BYTES) * 100);
+    const barColor = pct > 80 ? "#B04A2A" : pct > 50 ? "#C1622D" : "#3E7A4E";
+    el.innerHTML = `
+      <div class="card" style="padding:14px 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-size:12.5px;font-weight:600;">📦 Storage Used (photos, claims, logs)</div>
+          <div style="font-size:12px;color:#8C8577;">${fmtBytes(totalBytes)} of 1 GB free (${pct.toFixed(2)}%)</div>
+        </div>
+        <div style="background:#EDE6D6;border-radius:6px;height:10px;overflow:hidden;">
+          <div style="width:${Math.max(pct, 0.5)}%;height:100%;background:${barColor};"></div>
+        </div>
+        <div style="font-size:11px;color:#8C8577;margin-top:8px;">${photoCount} photos stored across claims, check-ins &amp; meter readings. Delete old entries above once this gets high.</div>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="card" style="padding:12px 16px;"><div style="font-size:12px;color:#8C8577;">Could not check storage usage.</div></div>`;
+  }
+}
+
+function renderStaffSubmissions() {
+  const el = document.getElementById("staffsubView");
+  if (!el) return;
+  el.innerHTML = `<div class="card"><div style="color:#8C8577;">Loading claims…</div></div>`;
+  if (!cloudReady) { el.innerHTML = `<div class="empty">Cloud sync not available.</div>`; return; }
+
+  submissionsRef.get().then(qs => {
+    const items = [];
+    qs.forEach(doc => items.push(doc.data()));
+    items.sort((a,b) => (b.date||"").localeCompare(a.date||""));
+    staffSubmissionsCache = items;
+
+    const pending = items.filter(i => i.status === "pending");
+    const decided = items.filter(i => i.status !== "pending");
+
+    const renderCard = (it, showActions) => `
+      <div class="card" style="padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div style="font-weight:600;">${it.employeeName} <span style="color:#8C8577;font-weight:400;font-size:12px;">— ${it.date}</span></div>
+            <div style="font-size:13px;color:#5C564B;margin-top:2px;">${it.category} · ${fmtINR(it.amount)}</div>
+            ${it.note ? `<div style="font-size:12.5px;color:#8C8577;margin-top:4px;">${it.note}</div>` : ""}
+          </div>
+          <span class="tag ${it.status}" style="font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;background:${it.status==='pending'?'#FCEBD5':it.status==='approved'?'#E1EFE3':'#F5DEDA'};color:${it.status==='pending'?'#8A5A1E':it.status==='approved'?'#3E7A4E':'#B04A2A'};white-space:nowrap;">${it.status}</span>
+        </div>
+        ${photoSrc(it) ? `<a href="${photoSrc(it)}" target="_blank" rel="noopener"><img src="${photoSrc(it)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:10px;"></a>
+        <a href="${photoSrc(it)}" download target="_blank" style="display:inline-block;margin-top:6px;font-size:12px;color:#C1622D;">⬇ Download photo</a>` : ""}
+        ${showActions ? `<div style="margin-top:10px;display:flex;gap:8px;">
+          <button class="btn btn-rust" data-id="${it.id}" data-kind="approve" style="flex:1;padding:9px;font-size:13px;">✓ Approve</button>
+          <button class="btn" data-id="${it.id}" data-kind="reject" style="flex:1;padding:9px;font-size:13px;background:#8C8577;">✕ Reject</button>
+        </div>` : ""}
+        <button class="btn" data-id="${it.id}" data-kind="del-claim" style="margin-top:10px;padding:7px 12px;font-size:12px;background:#8C8577;">🗑 Delete</button>
+      </div>`;
+
+    el.innerHTML = `
+      <div id="storageUsageBlock"></div>
+      <div class="section-title" style="margin-bottom:4px;">Pending Review (${pending.length})</div>
+      ${pending.length ? pending.map(it => renderCard(it, true)).join("") : `<div class="empty">No pending claims.</div>`}
+      ${decided.length ? `<div class="section-title" style="margin:18px 0 4px;">History</div>${decided.slice(0,20).map(it => renderCard(it, false)).join("")}` : ""}
+      <div id="checkinsBlock"></div>
+      <div id="meterReadingsBlock"></div>
+      <div id="taskLogsBlock"></div>
+    `;
+    renderStorageUsage();
+    renderCheckins();
+    renderMeterReadings();
+    renderTaskLogs();
+
+    el.querySelectorAll("[data-kind='del-claim']").forEach(b => {
+      b.addEventListener("click", () => {
+        if (!confirm("Delete this claim? (Note: if already approved, this does NOT remove the linked expense entry — delete that separately in the Expenses tab if needed.)")) return;
+        submissionsRef.doc(b.dataset.id).delete().then(() => renderStaffSubmissions()).catch(() => alert("Delete failed — check your internet."));
+      });
+    });
+
+    el.querySelectorAll("[data-kind='approve']").forEach(b => {
+      b.addEventListener("click", async () => {
+        const it = staffSubmissionsCache.find(x => x.id === b.dataset.id);
+        if (!it) return;
+        b.disabled = true;
+        expenses.unshift({
+          id: uid(), date: it.date, category: it.category, amount: it.amount,
+          employeeName: it.employeeName, notes: (it.note || "") + " (staff claim)",
+          mode: "Cash", photoURL: it.photoURL || "", photoData: it.photoData || ""
+        });
+        save();
+        await submissionsRef.doc(it.id).update({ status: "approved" });
+        renderStaffSubmissions();
+        checkPendingBadge();
+      });
+    });
+    el.querySelectorAll("[data-kind='reject']").forEach(b => {
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        await submissionsRef.doc(b.dataset.id).update({ status: "rejected" });
+        renderStaffSubmissions();
+        checkPendingBadge();
+      });
+    });
+  }).catch(() => {
+    el.innerHTML = `<div class="empty">Could not load claims — check your internet.</div>`;
+  });
+}
+
+// ---------------- Summary ----------------
+let summaryMonthFilter = "all";
+
+function getAvailableMonths() {
+  const set = new Set();
+  expenses.forEach(e => e.date && set.add(e.date.slice(0,7)));
+  receivables.forEach(r => r.date && set.add(r.date.slice(0,7)));
+  lendings.forEach(l => l.date && set.add(l.date.slice(0,7)));
+  return Array.from(set).sort().reverse();
+}
+
+function monthLabel(ym) {
+  const parts = ym.split("-");
+  const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return names[parseInt(parts[1],10)-1] + " " + parts[0];
+}
+
+function renderSummary() {
+  const el = document.getElementById("summaryView");
+  const months = getAvailableMonths();
+
+  const inPeriod = d => summaryMonthFilter === "all" || (d || "").slice(0,7) === summaryMonthFilter;
+  const fExpenses = expenses.filter(e => inPeriod(e.date));
+  const fReceivables = receivables.filter(r => inPeriod(r.date));
+  const fLendings = lendings.filter(l => inPeriod(l.date));
+  const fReimbursements = reimbursements.filter(r => inPeriod(r.date));
+
+  const totalExpense = fExpenses.reduce((s,e)=>s+e.amount,0);
+  const totalInvoiced = fReceivables.reduce((s,r)=>s+r.invoiceAmt,0);
+  const totalReceived = fReceivables.reduce((s,r)=>s+r.received,0);
+  const totalPending = totalInvoiced - totalReceived;
+  const totalLentOut = fLendings.reduce((s,l)=>s+(l.lentAmount-l.repaidAmount),0);
+  const totalReimbursed = fReimbursements.reduce((s,r)=>s+r.amount,0);
+  const netExpense = totalExpense - totalReimbursed;
+  const net = totalReceived + totalReimbursed - totalExpense;
+
+  const byCat = CATEGORIES.map(c => ({
+    name: c.name, color: c.color,
+    amount: fExpenses.filter(e=>e.category===c.name).reduce((s,e)=>s+e.amount,0)
+  })).filter(c => c.amount > 0).sort((a,b)=>b.amount-a.amount);
+
+  const maxAmt = Math.max(1, ...byCat.map(c=>c.amount));
+
+  const barsHtml = byCat.length === 0
+    ? `<div class="empty">No expenses in this period.</div>`
+    : byCat.map(c => `
+      <div class="bar-row">
+        <div class="bar-label">${c.name}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(c.amount/maxAmt*100).toFixed(1)}%;background:${c.color}"></div></div>
+        <div class="bar-value">${fmtINR(c.amount)}</div>
+      </div>`).join("");
+
+  const monthOptions = `<option value="all" ${summaryMonthFilter==="all"?"selected":""}>All Time</option>` +
+    months.map(m=>`<option value="${m}" ${summaryMonthFilter===m?"selected":""}>${monthLabel(m)}</option>`).join("");
+
+  el.innerHTML = `
+    <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <label style="margin:0;white-space:nowrap;">Period</label>
+      <select id="sum_month" style="flex:1;min-width:160px;">${monthOptions}</select>
+    </div>
+    <div class="stats">
+      <div class="stat-card"><div class="stat-label">Total Received</div><div class="stat-value" style="color:#3E5C68">${fmtINR(totalReceived)}</div></div>
+      <div class="stat-card"><div class="stat-label">Total Expenses</div><div class="stat-value" style="color:#C1622D">${fmtINR(totalExpense)}</div>${totalReimbursed>0 ? `<div class="stat-sub">net ${fmtINR(netExpense)} after ${fmtINR(totalReimbursed)} reimbursed</div>` : ""}</div>
+      <div class="stat-card"><div class="stat-label">Pending Receivables</div><div class="stat-value">${fmtINR(totalPending)}</div><div class="stat-sub">of ${fmtINR(totalInvoiced)} invoiced</div></div>
+      <div class="stat-card"><div class="stat-label">Owed by Employees</div><div class="stat-value" style="color:#8A6E4B">${fmtINR(totalLentOut)}</div></div>
+      <div class="stat-card"><div class="stat-label">Net Cash Position</div><div class="stat-value" style="color:${net>=0?'#3E5C68':'#C1622D'}">${net>=0?'+':''}${fmtINR(net)}</div></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Expenses by Category${summaryMonthFilter!=="all" ? " — " + monthLabel(summaryMonthFilter) : ""}</div>
+      ${barsHtml}
+    </div>
+  `;
+
+  const monthSelect = document.getElementById("sum_month");
+  if (monthSelect) monthSelect.addEventListener("change", (e) => {
+    summaryMonthFilter = e.target.value;
+    renderSummary();
+  });
+}
+
+// ---------------- Export ----------------
+document.getElementById("exportBtn").addEventListener("click", () => {
+  document.getElementById("printDate").textContent = "Generated on " + new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  // Print whichever tab is currently visible
+  window.print();
+});
+
+document.getElementById("exportExcelBtn").addEventListener("click", () => {
+  const wb = XLSX.utils.book_new();
+
+  const expSheet = XLSX.utils.json_to_sheet(expenses.map(e => ({
+    Date: e.date, Category: e.category, Description: e.description || "", Site: e.site || "",
+    Mode: e.mode, Employee: e.employeeName || "", "Amount (₹)": e.amount
+  })));
+  XLSX.utils.book_append_sheet(wb, expSheet, "Expenses");
+
+  const recSheet = XLSX.utils.json_to_sheet(receivables.map(r => ({
+    Date: r.date, Client: r.client, Site: r.site || "", "Invoiced (₹)": r.invoiceAmt,
+    "Received (₹)": r.received, "Pending (₹)": r.invoiceAmt - r.received, Status: r.status
+  })));
+  XLSX.utils.book_append_sheet(wb, recSheet, "Receivables");
+
+  const lendSheet = XLSX.utils.json_to_sheet(lendings.map(l => ({
+    Date: l.date, Employee: l.employeeName, "Lent (₹)": l.lentAmount,
+    "Repaid (₹)": l.repaidAmount, "Balance (₹)": l.lentAmount - l.repaidAmount, Notes: l.notes || ""
+  })));
+  XLSX.utils.book_append_sheet(wb, lendSheet, "Lending");
+
+  const reimSheet = XLSX.utils.json_to_sheet(reimbursements.map(r => ({
+    Date: r.date, From: r.from || "", Note: r.note || "", "Amount (₹)": r.amount
+  })));
+  XLSX.utils.book_append_sheet(wb, reimSheet, "Reimbursements");
+
+  const consSheet = XLSX.utils.json_to_sheet(consumables.map(c => ({
+    Date: c.date, Type: c.type, Qty: c.qty, Unit: c.unit || "", Site: c.site || "",
+    "Cost (₹)": c.cost || 0, Notes: c.notes || ""
+  })));
+  XLSX.utils.book_append_sheet(wb, consSheet, "Consumables");
+
+  const fname = "RigLedger_" + todayStr() + ".xlsx";
+  XLSX.writeFile(wb, fname);
+});
+
+// ---------------- Init ----------------
+initCloudSync();
+checkPendingBadge();
+setInterval(checkPendingBadge, 60000);
+
+// ---------------- PWA: register service worker ----------------
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("service-worker.js").then((reg) => {
+      // If a new service worker takes control (i.e. a new deploy loaded), reload once
+      // automatically so the person always sees the latest version without manual cache-clearing.
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshed) return;
+        refreshed = true;
+        window.location.reload();
+      });
+      reg.update().catch(()=>{});
+    }).catch(()=>{});
+  });
+}
+
+// ---------------- Password Lock ----------------
+// NOTE: this is a basic access gate (a UI lock), not encryption. The password
+// hash now lives in Firestore (not just this device's localStorage) — so a
+// NEW device opening the link for the first time is asked for the real
+// password instead of being able to just set its own fresh one and walk in.
+// A local cache is kept only so the app still unlocks if opened offline after
+// the first successful check on that device.
+async function sha256(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function lockInputStyle() {
+  return `font-family:'IBM Plex Sans',sans-serif;font-size:15px;padding:12px 14px;border-radius:8px;
+    border:1px solid #D8CEBB;background:#FFFEFB;color:#21201C;outline:none;width:100%;margin-bottom:12px;`;
+}
+
+function renderLockShell(innerHtml) {
+  document.getElementById("lockScreen").innerHTML = `
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4EFE6;padding:20px;font-family:'IBM Plex Sans',sans-serif;">
+      <div style="max-width:340px;width:100%;background:#FFFEFB;border:1px solid #D8CEBB;border-radius:14px;padding:26px 22px;">
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-bottom:4px;">Rig Ledger</div>
+        <div style="font-size:12.5px;color:#8C8577;margin-bottom:18px;">HDD business ledger — protected</div>
+        ${innerHtml}
+      </div>
+    </div>`;
+  document.getElementById("lockScreen").style.display = "";
+  document.getElementById("appContent").style.display = "none";
+}
+
+// Fetches the shared password hash from Firestore. Returns { hash, fromCache }.
+// Falls back to a locally cached copy (from a previous successful fetch on
+// this device) if offline, so returning users aren't locked out without signal.
+async function fetchOwnerPasswordHash() {
+  if (cloudReady) {
+    try {
+      const snap = await withTimeoutIndex(ledgerDocRef.get(), 10000);
+      const hash = (snap.exists && snap.data().ownerPasswordHash) || null;
+      if (hash) localStorage.setItem("rigledger_pwhash_cache", hash);
+      else localStorage.removeItem("rigledger_pwhash_cache");
+      return { hash, fromCache: false };
+    } catch (e) { /* fall through to cache */ }
+  }
+  return { hash: localStorage.getItem("rigledger_pwhash_cache") || null, fromCache: true };
+}
+function withTimeoutIndex(promise, ms) {
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+}
+
+async function setOwnerPasswordHash(hash) {
+  localStorage.setItem("rigledger_pwhash_cache", hash);
+  if (cloudReady) {
+    try { await ledgerDocRef.set({ ownerPasswordHash: hash }, { merge: true }); }
+    catch (e) { /* saved locally at least; will sync once online via later loads */ }
+  }
+}
+
+function renderSetupLock() {
+  renderLockShell(`
+    <div style="font-size:13px;color:#21201C;margin-bottom:10px;">Set a password to protect this ledger. This password is shared across every device that opens this app — anyone without it will be asked to enter it, not able to set their own.</div>
+    <input type="password" id="setup_pw" placeholder="New password" style="${lockInputStyle()}">
+    <input type="password" id="setup_pw2" placeholder="Confirm password" style="${lockInputStyle()}">
+    <div id="setup_err" style="color:#B04A2A;font-size:12.5px;margin-bottom:8px;"></div>
+    <button id="setup_go" class="btn btn-rust" style="width:100%;justify-content:center;margin-top:0;">Set Password &amp; Continue</button>
+    <button id="setup_skip" style="width:100%;margin-top:10px;background:none;border:none;color:#8C8577;font-size:12.5px;cursor:pointer;text-decoration:underline;">Skip for now</button>
+  `);
+  document.getElementById("setup_go").addEventListener("click", async () => {
+    const pw = document.getElementById("setup_pw").value;
+    const pw2 = document.getElementById("setup_pw2").value;
+    const err = document.getElementById("setup_err");
+    const btn = document.getElementById("setup_go");
+    if (!pw || pw.length < 4) { err.textContent = "Password must be at least 4 characters."; return; }
+    if (pw !== pw2) { err.textContent = "Passwords don't match."; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    await setOwnerPasswordHash(await sha256(pw));
+    unlockApp();
+  });
+  document.getElementById("setup_skip").addEventListener("click", () => unlockApp());
+}
+
+function renderUnlock(sharedHash) {
+  renderLockShell(`
+    <input type="password" id="unlock_pw" placeholder="Enter password" style="${lockInputStyle()}">
+    <div id="unlock_err" style="color:#B04A2A;font-size:12.5px;margin-bottom:8px;"></div>
+    <button id="unlock_go" class="btn btn-rust" style="width:100%;justify-content:center;margin-top:0;">Unlock</button>
+    <button id="unlock_forgot" style="width:100%;margin-top:10px;background:none;border:none;color:#8C8577;font-size:12.5px;cursor:pointer;text-decoration:underline;">Forgot password?</button>
+  `);
+  const tryUnlock = async () => {
+    const pw = document.getElementById("unlock_pw").value;
+    const hash = await sha256(pw);
+    if (hash === sharedHash) {
+      localStorage.setItem("rigledger_pwhash_cache", sharedHash);
+      unlockApp();
+    } else {
+      document.getElementById("unlock_err").textContent = "Incorrect password.";
+    }
+  };
+  document.getElementById("unlock_go").addEventListener("click", tryUnlock);
+  document.getElementById("unlock_pw").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+  document.getElementById("unlock_forgot").addEventListener("click", () => {
+    renderLockShell(`
+      <div style="font-size:13px;color:#21201C;margin-bottom:14px;">
+        This resets the password for EVERY device, not just this one — anyone with the app link will be able to set a brand-new password until you set one again. Your ledger data is NOT deleted.
+      </div>
+      <button id="forgot_confirm" class="btn btn-rust" style="width:100%;justify-content:center;margin-top:0;">Reset Password For Everyone</button>
+      <button id="forgot_back" style="width:100%;margin-top:10px;background:none;border:none;color:#8C8577;font-size:12.5px;cursor:pointer;text-decoration:underline;">Back</button>
+    `);
+    document.getElementById("forgot_confirm").addEventListener("click", async () => {
+      localStorage.removeItem("rigledger_pwhash_cache");
+      if (cloudReady) {
+        try { await ledgerDocRef.set({ ownerPasswordHash: null }, { merge: true }); } catch (e) {}
+      }
+      renderSetupLock();
+    });
+    document.getElementById("forgot_back").addEventListener("click", () => renderUnlock(sharedHash));
+  });
+}
+
+function unlockApp() {
+  document.getElementById("lockScreen").style.display = "none";
+  document.getElementById("appContent").style.display = "";
+}
+
+async function initLock() {
+  renderLockShell(`<div style="font-size:13px;color:#8C8577;">Checking…</div>`);
+  const { hash } = await fetchOwnerPasswordHash();
+  if (!hash) {
+    renderSetupLock();
+  } else {
+    renderUnlock(hash);
+  }
+}
+
+document.getElementById("lockBtn").addEventListener("click", () => {
+  initLock();
+});
+
+initLock();
+</script>
+</body>
+</html>

@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Rig Ledger — Staff</title>
+<link rel="icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    background: #F4EFE6; color: #21201C; padding: 16px;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { font-size: 12.5px; color: #8C8577; margin-bottom: 18px; }
+  .card {
+    background: #fff; border: 1px solid #E4DDCC; border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  label { display:block; font-size: 11.5px; color: #8C8577; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 10px; border: 1px solid #D8D2C6; border-radius: 8px;
+    font-family: inherit; font-size: 15px; margin-bottom: 14px; background: #FCFAF5;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .btn {
+    width: 100%; padding: 13px; border: none; border-radius: 8px;
+    background: #C1622D; color: #fff; font-weight: 600; font-size: 15px;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn:disabled { background: #C7BFAE; }
+  .photo-preview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; display: none; }
+  .status { text-align: center; font-size: 13px; margin-top: 12px; min-height: 18px; }
+  .status.ok { color: #3E7A4E; }
+  .status.err { color: #B04A2A; }
+  .history { margin-top: 24px; }
+  .history-item { display:flex; justify-content: space-between; align-items:center; padding: 10px 0; border-bottom: 1px solid #EFE9DB; font-size: 13.5px; }
+  .history-item:last-child { border-bottom: none; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+  .tag.pending { background: #FCEBD5; color: #8A5A1E; }
+  .tag.approved { background: #E1EFE3; color: #3E7A4E; }
+  .tag.rejected { background: #F5DEDA; color: #B04A2A; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rig Ledger — Staff</h1>
+  <div class="sub">Check in at site or submit an expense claim</div>
+  <div id="offlineBadge" style="display:none;background:#FCEBD5;color:#8A5A1E;border-radius:8px;padding:10px 14px;font-size:12.5px;margin-bottom:14px;"></div>
+
+  <div class="card">
+    <label>Your Name</label>
+    <select id="s_emp"><option value="">Loading…</option></select>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:8px;display:block;">Group Site Check-in (photo &amp; GPS)</label>
+    <div style="font-size:12.5px;color:#8C8577;margin-bottom:10px;">Take one photo of everyone at site. Tick who's present below — the owner will review and confirm attendance from this.</div>
+    <div id="ci_emp_list" style="margin-bottom:12px;font-size:14px;">Loading…</div>
+    <input type="file" id="ci_photo" accept="image/*" capture style="display:none;">
+    <button class="btn" id="ci_button" style="background:#3E5C68;">📸 Take Group Photo &amp; Check In</button>
+    <div style="font-size:11.5px;color:#8C8577;margin-top:8px;text-align:center;">Opens your camera — switch to front or back as needed to fit everyone present in frame.</div>
+    <div class="status" id="ci_status"></div>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:8px;display:block;">Pack-up / Finish Check-out</label>
+    <div style="font-size:12.5px;color:#8C8577;margin-bottom:10px;">When work is done for the day, tap this to log your check-out time &amp; location.</div>
+    <input type="file" id="co_photo" accept="image/*" capture style="display:none;">
+    <button class="btn" id="co_button" style="background:#8A6E4B;">📦 Pack-up &amp; Check Out</button>
+    <div class="status" id="co_status"></div>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:8px;display:block;">JCB / Machine Meter Reading</label>
+    <div style="font-size:12.5px;color:#8C8577;margin-bottom:10px;">Photograph the meter at the start and end of work.</div>
+    <input type="file" id="mtr_photo" accept="image/*" capture="environment" style="display:none;">
+    <div style="display:flex;gap:10px;">
+      <button class="btn" id="mtr_start_btn" style="background:#3E5C68;flex:1;">▶ Start Meter Photo</button>
+      <button class="btn" id="mtr_end_btn" style="background:#9A4B34;flex:1;">⏹ End Meter Photo</button>
+    </div>
+    <div class="status" id="mtr_status"></div>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:8px;display:block;">Daily Task Log</label>
+    <div style="font-size:12.5px;color:#8C8577;margin-bottom:10px;">What work / shots were completed today?</div>
+    <textarea id="task_note" placeholder="e.g. Completed 1 shot at Lohardagga site, 45m bore"></textarea>
+    <button class="btn" id="task_submit" style="background:#6B7F6E;">📝 Submit Task Log</button>
+    <div class="status" id="task_status"></div>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:8px;display:block;">Submit Expense Claim</label>
+
+    <label>Date</label>
+    <input type="date" id="s_date">
+
+    <label>What was it for?</label>
+    <select id="s_category"><option value="">Loading…</option></select>
+
+    <label>Amount (₹)</label>
+    <input type="number" id="s_amount" placeholder="0">
+
+    <label>Note (optional)</label>
+    <textarea id="s_note" placeholder="e.g. diesel at site, bill attached"></textarea>
+
+    <label>Photo (bill / proof)</label>
+    <input type="file" id="s_photo" accept="image/*" capture="environment">
+    <img id="s_preview" class="photo-preview">
+
+    <button class="btn" id="s_submit">Submit Claim</button>
+    <div class="status" id="s_status"></div>
+  </div>
+
+  <div class="history">
+    <div class="sub" style="margin-bottom:8px;">Your Recent Claims</div>
+    <div id="s_history"></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDd64pAa4KpTXG98LQ2tdTfYMfwFDaExao",
+  authDomain: "rig-ledger-bebe1.firebaseapp.com",
+  projectId: "rig-ledger-bebe1",
+  storageBucket: "rig-ledger-bebe1.firebasestorage.app",
+  messagingSenderId: "197129928815",
+  appId: "1:197129928815:web:dd0c2a64a6c1fdfb83cd9a"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const storage = firebase.storage();
+const ledgerDocRef = db.collection("ledger").doc("main");
+const submissionsRef = db.collection("staffSubmissions");
+const checkinsRef = db.collection("checkins");
+const meterReadingsRef = db.collection("meterReadings");
+const taskLogsRef = db.collection("taskLogs");
+
+const CATEGORIES = [
+  "Fuel & Lubricants", "Machinery Parts & Maintenance", "Staff Allowances",
+  "Site Boarding & Lodging", "Transport", "Office & Admin", "Other"
+];
+
+document.getElementById("s_date").value = new Date().toISOString().slice(0,10);
+document.getElementById("s_category").innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+
+// Converts a Blob to a base64 data URL so photos can be stored directly inside
+// a Firestore document — no Firebase Storage (and no billing plan) needed.
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+
+// ---------------- Offline Queue ----------------
+// If the site has weak/no signal, submissions are saved to the phone's local
+// storage instead of failing outright. They're retried automatically whenever
+// the phone regains internet (or the page reopens), so nothing gets lost.
+const OFFLINE_QUEUE_KEY = "rigledger_offline_queue";
+
+function getOfflineQueue() {
+  try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]"); }
+  catch (e) { return []; }
+}
+function saveOfflineQueue(queue) {
+  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+}
+function queueOffline(collectionName, docId, data) {
+  const queue = getOfflineQueue();
+  queue.push({ collectionName, docId, data, queuedAt: Date.now() });
+  saveOfflineQueue(queue);
+  updateOfflineBadge();
+}
+function collectionRefByName(name) {
+  if (name === "checkins") return checkinsRef;
+  if (name === "meterReadings") return meterReadingsRef;
+  if (name === "taskLogs") return taskLogsRef;
+  if (name === "staffSubmissions") return submissionsRef;
+  return null;
+}
+// Firestore's serverTimestamp sentinel can't survive a JSON round-trip through
+// localStorage, so queued items get a plain client-side timestamp instead —
+// close enough for display purposes, and it doesn't block the save.
+async function flushOfflineQueue() {
+  let queue = getOfflineQueue();
+  if (!queue.length) { updateOfflineBadge(); return; }
+  const remaining = [];
+  for (const item of queue) {
+    try {
+      const ref = collectionRefByName(item.collectionName);
+      if (!ref) continue;
+      const data = Object.assign({}, item.data, { submittedAt: new Date(item.queuedAt).toISOString(), syncedFromOffline: true });
+      await ref.doc(item.docId).set(data);
+    } catch (e) {
+      remaining.push(item);
+    }
+  }
+  saveOfflineQueue(remaining);
+  updateOfflineBadge();
+  if (remaining.length < queue.length) {
+    loadHistory();
+  }
+}
+function updateOfflineBadge() {
+  const count = getOfflineQueue().length;
+  const el = document.getElementById("offlineBadge");
+  if (!el) return;
+  if (count > 0) {
+    el.style.display = "block";
+    el.textContent = "📤 " + count + " item" + (count === 1 ? "" : "s") + " saved offline — will upload automatically when internet returns.";
+  } else {
+    el.style.display = "none";
+  }
+}
+window.addEventListener("online", flushOfflineQueue);
+setInterval(flushOfflineQueue, 20000);
+updateOfflineBadge();
+flushOfflineQueue();
+
+// Tries to save straight to Firestore; if offline or the write fails (weak
+// signal, timeout), queues it locally instead of throwing. Returns true if it
+// went straight through, false if it was queued for later.
+async function saveWithOfflineFallback(collectionName, docId, data) {
+  if (!navigator.onLine) {
+    queueOffline(collectionName, docId, data);
+    return false;
+  }
+  try {
+    const ref = collectionRefByName(collectionName);
+    await withTimeout(ref.doc(docId).set(data), 20000);
+    return true;
+  } catch (e) {
+    queueOffline(collectionName, docId, data);
+    return false;
+  }
+}
+const fmtINR = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+
+// Re-encodes a video client-side (lower resolution + bitrate) before upload, so a
+// ~1 minute phone-camera clip (often 80-150MB) becomes a much smaller file that
+// actually finishes uploading on a slow site connection. Falls back to uploading
+// the original file untouched if the browser doesn't support this (older phones).
+function compressVideo(file, maxWidth, videoBitsPerSecond) {
+  maxWidth = maxWidth || 640;
+  videoBitsPerSecond = videoBitsPerSecond || 700000;
+  return new Promise((resolve) => {
+    if (!file || !file.type || file.type.indexOf("video/") !== 0 || typeof MediaRecorder === "undefined") {
+      resolve(file); return;
+    }
+    try {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      const url = URL.createObjectURL(file);
+      video.src = url;
+      video.onloadedmetadata = () => {
+        let w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) { URL.revokeObjectURL(url); resolve(file); return; }
+        if (w > maxWidth) { h = Math.round(h * (maxWidth / w)); w = maxWidth; }
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        let stream;
+        try {
+          const canvasStream = canvas.captureStream(24);
+          const tracks = [canvasStream.getVideoTracks()[0]];
+          if (video.captureStream) {
+            video.captureStream().getAudioTracks().forEach(t => tracks.push(t));
+          }
+          stream = new MediaStream(tracks);
+        } catch (e) { URL.revokeObjectURL(url); resolve(file); return; }
+
+        let mimeType = "video/webm;codecs=vp8,opus";
+        if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "video/webm";
+        let recorder;
+        try {
+          recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond });
+        } catch (e) { URL.revokeObjectURL(url); resolve(file); return; }
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          URL.revokeObjectURL(url);
+          const blob = new Blob(chunks, { type: "video/webm" });
+          resolve(blob.size > 0 ? blob : file);
+        };
+        let stopped = false;
+        const finish = () => { if (!stopped) { stopped = true; try { recorder.stop(); } catch(e) {} } };
+        video.onended = finish;
+        video.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        // Safety cap in case 'ended' doesn't fire reliably on some phones.
+        setTimeout(finish, (video.duration && isFinite(video.duration) ? video.duration * 1000 : 90000) + 2000);
+
+        video.play().then(() => {
+          recorder.start();
+          const drawFrame = () => {
+            if (video.paused || video.ended) return;
+            ctx.drawImage(video, 0, 0, w, h);
+            requestAnimationFrame(drawFrame);
+          };
+          drawFrame();
+        }).catch(() => { URL.revokeObjectURL(url); resolve(file); });
+      };
+      video.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    } catch (e) { resolve(file); }
+  });
+}
+
+// Wraps a Storage upload so it fails with a clear error after 45s instead of
+// spinning forever on a bad connection — this was the "stuck on Uploading…" issue.
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms || 45000))
+  ]);
+}
+
+// Compresses/resizes a photo before upload so a 5-8MB phone camera photo becomes
+// a few hundred KB — this is what was causing uploads to hang forever on slow
+// site networks. Caps the longest side at 1280px and re-encodes as JPEG at 70%.
+function compressImage(file, maxDim, quality, stampLines) {
+  maxDim = maxDim || 1000;
+  quality = quality || 0.6;
+  return new Promise((resolve) => {
+    if (!file || !file.type || file.type.indexOf("image/") !== 0) { resolve(file); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      if (stampLines && stampLines.length) {
+        const fontSize = Math.max(12, Math.round(w * 0.032));
+        const lineHeight = Math.round(fontSize * 1.35);
+        const padding = Math.round(fontSize * 0.5);
+        const barHeight = stampLines.length * lineHeight + padding * 2;
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(0, h - barHeight, w, barHeight);
+        ctx.font = fontSize + "px monospace";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textBaseline = "top";
+        stampLines.forEach((line, i) => {
+          ctx.fillText(line, padding, h - barHeight + padding + i * lineHeight);
+        });
+      }
+      canvas.toBlob((blob) => {
+        resolve(blob || file);
+      }, "image/jpeg", quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+// Builds the stamp lines (date, time, GPS) to burn into a photo, given a location object.
+function buildStampLines(loc) {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const timeStr = now.toLocaleTimeString("en-IN");
+  const lines = [dateStr + "  " + timeStr];
+  if (loc) {
+    lines.push("GPS: " + loc.lat.toFixed(6) + ", " + loc.lng.toFixed(6));
+  } else {
+    lines.push("GPS: unavailable");
+  }
+  return lines;
+}
+
+let employeesList = [];
+let pinVerifiedNames = new Set();
+
+// Every employee needs a PIN set by the owner to submit anything — this asks
+// for it before any submission goes through. Someone whose name has no PIN
+// set yet is blocked outright (owner needs to set one for them first).
+async function ensurePinVerified() {
+  const name = document.getElementById("s_emp").value;
+  if (!name) return true;
+  const emp = employeesList.find(e => e.name === name);
+  if (!emp) return true;
+  if (!emp.pin) {
+    alert("No PIN has been set for " + name + " yet. Ask the owner to set one in the app before you can submit anything.");
+    return false;
+  }
+  if (pinVerifiedNames.has(name)) return true;
+  const entered = window.prompt(name + " — enter your PIN to continue:");
+  if (entered === null) return false;
+  if (entered.trim() === String(emp.pin).trim()) {
+    pinVerifiedNames.add(name);
+    return true;
+  }
+  alert("Incorrect PIN.");
+  return false;
+}
+
+// Load employee names from the main ledger doc. On success, cache the list
+// locally so it's still available next time even with zero signal — only the
+// very first-ever load on a phone strictly needs internet.
+function renderEmployeeSelectors(employees) {
+  employeesList = employees;
+  const sel = document.getElementById("s_emp");
+  const ciList = document.getElementById("ci_emp_list");
+  if (!employees.length) {
+    sel.innerHTML = `<option value="">No staff list found — ask owner to add names</option>`;
+    ciList.innerHTML = `<div style="color:#8C8577;">No staff list found — ask owner to add names.</div>`;
+    return;
+  }
+  const remembered = localStorage.getItem("rigledger_staff_name") || "";
+  sel.innerHTML = employees.map(e => `<option value="${e.name}" ${e.name===remembered?"selected":""}>${e.name}</option>`).join("");
+  ciList.innerHTML = employees.map(e => `
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;text-transform:none;letter-spacing:0;color:#21201C;font-size:14.5px;">
+      <input type="checkbox" class="ci-emp-check" value="${e.name}" checked style="width:auto;margin:0;">
+      ${e.name}
+    </label>
+  `).join("");
+  loadHistory();
+}
+
+const cachedEmployees = (() => {
+  try { return JSON.parse(localStorage.getItem("rigledger_cached_employees") || "null"); }
+  catch (e) { return null; }
+})();
+if (cachedEmployees && cachedEmployees.length) {
+  renderEmployeeSelectors(cachedEmployees);
+}
+
+ledgerDocRef.get().then(snap => {
+  const employees = (snap.exists && snap.data().employees) || [];
+  localStorage.setItem("rigledger_cached_employees", JSON.stringify(employees));
+  renderEmployeeSelectors(employees);
+}).catch(() => {
+  if (cachedEmployees && cachedEmployees.length) {
+    document.getElementById("s_status").textContent = "";
+    return; // already rendered from cache above — nothing more to do
+  }
+  document.getElementById("s_emp").innerHTML = `<option value="">Could not load — check your internet</option>`;
+  document.getElementById("ci_emp_list").innerHTML = `<div style="color:#B04A2A;">Could not load — check your internet.</div>`;
+});
+
+document.getElementById("s_emp").addEventListener("change", (e) => {
+  localStorage.setItem("rigledger_staff_name", e.target.value);
+  loadHistory();
+});
+
+let selectedFile = null;
+document.getElementById("s_photo").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  selectedFile = file || null;
+  const preview = document.getElementById("s_preview");
+  if (file) {
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+  } else {
+    preview.style.display = "none";
+  }
+});
+
+function setCiStatus(msg, kind) {
+  const el = document.getElementById("ci_status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+
+function getLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { resolve(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+}
+
+document.getElementById("ci_button").addEventListener("click", async () => {
+  const checked = Array.from(document.querySelectorAll(".ci-emp-check:checked")).map(c => c.value);
+  if (!checked.length) { setCiStatus("Tick at least one name who's present.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+  document.getElementById("ci_photo").click();
+});
+
+document.getElementById("ci_photo").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const employeeNames = Array.from(document.querySelectorAll(".ci-emp-check:checked")).map(c => c.value);
+  if (!employeeNames.length) { setCiStatus("Tick at least one name who's present.", "err"); return; }
+  const btn = document.getElementById("ci_button");
+  btn.disabled = true;
+  setCiStatus("Getting location…");
+  try {
+    const loc = await getLocation();
+    setCiStatus("Compressing photo…");
+    const compressed = await compressImage(file, 1000, 0.6, buildStampLines(loc));
+    const photoData = await blobToDataURL(compressed);
+    const date = new Date().toISOString().slice(0,10);
+    const id = uid();
+    const ok = await saveWithOfflineFallback("checkins", id, {
+      id, employeeNames, date,
+      time: new Date().toLocaleTimeString("en-IN"),
+      lat: loc ? loc.lat : null, lng: loc ? loc.lng : null,
+      photoData, applied: false
+    });
+    if (ok) {
+      setCiStatus(loc ? `✓ Checked in ${employeeNames.length} people! Owner will confirm attendance.` : `✓ Checked in ${employeeNames.length} people (location unavailable). Owner will confirm attendance.`, "ok");
+    } else {
+      setCiStatus(`📤 Saved offline — will upload automatically when internet returns.`, "ok");
+    }
+  } catch (err) {
+    setCiStatus("Check-in failed: " + (err && err.message ? err.message : "unknown error") + ". Screenshot this and send to owner.", "err");
+  }
+  btn.disabled = false;
+  e.target.value = "";
+});
+
+// ---------------- Pack-up / Checkout ----------------
+function setCoStatus(msg, kind) {
+  const el = document.getElementById("co_status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+
+document.getElementById("co_button").addEventListener("click", async () => {
+  const employeeName = document.getElementById("s_emp").value;
+  if (!employeeName) { setCoStatus("Please select your name at the top first.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+  document.getElementById("co_photo").click();
+});
+
+document.getElementById("co_photo").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const employeeName = document.getElementById("s_emp").value;
+  const btn = document.getElementById("co_button");
+  btn.disabled = true;
+  setCoStatus("Getting location…");
+  try {
+    const loc = await getLocation();
+    setCoStatus("Compressing photo…");
+    const compressed = await compressImage(file, 1000, 0.6, buildStampLines(loc));
+    const photoData = await blobToDataURL(compressed);
+    const date = new Date().toISOString().slice(0,10);
+    const id = uid();
+    const ok = await saveWithOfflineFallback("checkins", id, {
+      id, employeeNames: [employeeName], date,
+      time: new Date().toLocaleTimeString("en-IN"),
+      lat: loc ? loc.lat : null, lng: loc ? loc.lng : null,
+      photoData, applied: false, type: "checkout"
+    });
+    setCoStatus(ok ? "✓ Checked out. Have a safe trip back!" : "📤 Saved offline — will upload automatically when internet returns.", "ok");
+  } catch (err) {
+    setCoStatus("Check-out failed: " + (err && err.message ? err.message : "unknown error") + ". Screenshot this and send to owner.", "err");
+  }
+  btn.disabled = false;
+  e.target.value = "";
+});
+
+// ---------------- JCB / Machine Meter Reading ----------------
+let meterKind = null;
+function setMeterStatus(msg, kind) {
+  const el = document.getElementById("mtr_status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+document.getElementById("mtr_start_btn").addEventListener("click", async () => {
+  const employeeName = document.getElementById("s_emp").value;
+  if (!employeeName) { setMeterStatus("Please select your name at the top first.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+  meterKind = "start";
+  document.getElementById("mtr_photo").click();
+});
+document.getElementById("mtr_end_btn").addEventListener("click", async () => {
+  const employeeName = document.getElementById("s_emp").value;
+  if (!employeeName) { setMeterStatus("Please select your name at the top first.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+  meterKind = "end";
+  document.getElementById("mtr_photo").click();
+});
+document.getElementById("mtr_photo").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file || !meterKind) return;
+  const employeeName = document.getElementById("s_emp").value;
+  setMeterStatus("Getting location…");
+  try {
+    const loc = await getLocation();
+    setMeterStatus("Compressing " + meterKind + " meter photo…");
+    const compressed = await compressImage(file, 1000, 0.6, buildStampLines(loc));
+    const photoData = await blobToDataURL(compressed);
+    const date = new Date().toISOString().slice(0,10);
+    const id = uid();
+    const ok = await saveWithOfflineFallback("meterReadings", id, {
+      id, employeeName, date, kind: meterKind,
+      time: new Date().toLocaleTimeString("en-IN"),
+      lat: loc ? loc.lat : null, lng: loc ? loc.lng : null,
+      photoData
+    });
+    setMeterStatus(ok
+      ? "✓ " + (meterKind === "start" ? "Start" : "End") + " meter photo saved."
+      : "📤 Saved offline — will upload automatically when internet returns.", "ok");
+  } catch (err) {
+    setMeterStatus("Upload failed: " + (err && err.message ? err.message : "unknown error") + ". Screenshot this and send to owner.", "err");
+  }
+  meterKind = null;
+  e.target.value = "";
+});
+
+// ---------------- Daily Task Log ----------------
+function setTaskStatus(msg, kind) {
+  const el = document.getElementById("task_status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+document.getElementById("task_submit").addEventListener("click", async () => {
+  const employeeName = document.getElementById("s_emp").value;
+  const note = document.getElementById("task_note").value.trim();
+  if (!employeeName) { setTaskStatus("Please select your name at the top first.", "err"); return; }
+  if (!note) { setTaskStatus("Please describe today's work.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+  const btn = document.getElementById("task_submit");
+  btn.disabled = true;
+  setTaskStatus("Submitting…");
+  try {
+    const loc = await getLocation();
+    const id = uid();
+    const date = new Date().toISOString().slice(0,10);
+    const ok = await saveWithOfflineFallback("taskLogs", id, {
+      id, employeeName, date, note,
+      time: new Date().toLocaleTimeString("en-IN"),
+      lat: loc ? loc.lat : null, lng: loc ? loc.lng : null
+    });
+    setTaskStatus(ok ? "✓ Task log submitted!" : "📤 Saved offline — will upload automatically when internet returns.", "ok");
+    document.getElementById("task_note").value = "";
+  } catch (err) {
+    setTaskStatus("Something went wrong: " + (err && err.message ? err.message : "unknown error") + ". Screenshot this and send to owner.", "err");
+  }
+  btn.disabled = false;
+});
+
+function setStatus(msg, kind) {
+  const el = document.getElementById("s_status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+
+document.getElementById("s_submit").addEventListener("click", async () => {
+  const employeeName = document.getElementById("s_emp").value;
+  const date = document.getElementById("s_date").value;
+  const category = document.getElementById("s_category").value;
+  const amount = parseFloat(document.getElementById("s_amount").value) || 0;
+  const note = document.getElementById("s_note").value.trim();
+
+  if (!employeeName) { setStatus("Please select your name.", "err"); return; }
+  if (amount <= 0) { setStatus("Please enter a valid amount.", "err"); return; }
+  if (!(await ensurePinVerified())) return;
+
+  const btn = document.getElementById("s_submit");
+  btn.disabled = true;
+  setStatus("Submitting…");
+
+  try {
+    const id = uid();
+    let photoData = "";
+    if (selectedFile) {
+      setStatus("Compressing photo…");
+      const compressed = await compressImage(selectedFile, 1000, 0.6, buildStampLines(null));
+      photoData = await blobToDataURL(compressed);
+    }
+    const ok = await saveWithOfflineFallback("staffSubmissions", id, {
+      id, employeeName, date, category, amount, note, photoData,
+      status: "pending"
+    });
+    setStatus(ok ? "✓ Claim submitted! The owner will review it." : "📤 Saved offline — will upload automatically when internet returns.", "ok");
+    document.getElementById("s_amount").value = "";
+    document.getElementById("s_note").value = "";
+    document.getElementById("s_photo").value = "";
+    document.getElementById("s_preview").style.display = "none";
+    selectedFile = null;
+    loadHistory();
+  } catch (err) {
+    setStatus("Something went wrong: " + (err && err.message ? err.message : "unknown error") + ". Screenshot this and send to owner.", "err");
+  }
+  btn.disabled = false;
+});
+
+function loadHistory() {
+  const employeeName = document.getElementById("s_emp").value;
+  const el = document.getElementById("s_history");
+  if (!employeeName) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div style="color:#8C8577;font-size:13px;">Loading…</div>`;
+  submissionsRef.where("employeeName", "==", employeeName).get().then(qs => {
+    const items = [];
+    qs.forEach(doc => items.push(doc.data()));
+    items.sort((a,b) => (b.date||"").localeCompare(a.date||""));
+    if (!items.length) { el.innerHTML = `<div style="color:#8C8577;font-size:13px;">No claims yet.</div>`; return; }
+    el.innerHTML = items.slice(0,15).map(it => `
+      <div class="history-item">
+        <span>${it.date} — ${fmtINR(it.amount)} <span style="color:#8C8577;">(${it.category})</span></span>
+        <span class="tag ${it.status}">${it.status}</span>
+      </div>
+    `).join("");
+  }).catch(() => { el.innerHTML = `<div style="color:#8C8577;font-size:13px;">Could not load history.</div>`; });
+}
+</script>
+</body>
+</html>
